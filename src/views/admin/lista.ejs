@@ -1,0 +1,43 @@
+<%- include('../partials/cabecera', { tituloPagina: 'Panel docente', esAdmin: true, claseBody: 'admin' }) %>
+<div class="encabezado-propuesta">
+  <h1>Propuestas de los equipos</h1>
+  <a class="boton boton-claro" href="/admin/exportar.csv">Descargar CSV</a>
+</div>
+
+<div class="contadores">
+  <a class="contador <%= !filtros.estado ? 'activo' : '' %>" href="/admin?seccion=<%= encodeURIComponent(filtros.seccion) %>"><span><%= totales.total %></span>Total</a>
+  <% ['pendiente', 'observada', 'aprobada', 'rechazada'].forEach(e => { %>
+    <a class="contador contador-<%= e %> <%= filtros.estado === e ? 'activo' : '' %>" href="/admin?estado=<%= e %>&seccion=<%= encodeURIComponent(filtros.seccion) %>"><span><%= totales[e] %></span><%= ESTADOS[e].texto %></a>
+  <% }) %>
+</div>
+
+<form method="get" action="/admin" class="filtros">
+  <%- include('../partials/campo', { nombre: 'seccion', etiqueta: 'Sección', tipo: 'select', valor: filtros.seccion, extra: 'campo-filtro', opciones: [{ valor: '', texto: 'Todas' }].concat(config.secciones.map(s => ({ valor: s, texto: s }))) }) %>
+  <%- include('../partials/campo', { nombre: 'estado', etiqueta: 'Estado', tipo: 'select', valor: filtros.estado, extra: 'campo-filtro', opciones: [{ valor: '', texto: 'Todos' }].concat(Object.keys(ESTADOS).map(e => ({ valor: e, texto: ESTADOS[e].texto }))) }) %>
+  <%- include('../partials/campo', { nombre: 'q', etiqueta: 'Buscar', tipo: 'search', valor: filtros.q, ejemplo: 'Proyecto, integrante, correo o código', extra: 'campo-filtro campo-busqueda' }) %>
+  <button class="boton boton-tonal" type="submit">Filtrar</button>
+  <% if (filtros.seccion || filtros.estado || filtros.q) { %><a class="boton boton-texto" href="/admin">Limpiar</a><% } %>
+</form>
+
+<% if (!propuestas.length) { %>
+  <section class="tarjeta"><p>No hay propuestas que coincidan.</p></section>
+<% } else { %>
+  <div class="tarjeta sin-relleno">
+    <table class="tabla tabla-lista">
+      <thead><tr><th>Proyecto</th><th>Equipo</th><th>Sección</th><th>Versión</th><th>Actualizada</th><th>Estado</th></tr></thead>
+      <tbody>
+        <% propuestas.forEach(p => { %>
+          <tr onclick="location.href='/admin/propuesta/<%= p.id %>'">
+            <td><a href="/admin/propuesta/<%= p.id %>"><strong><%= p.nombre_proyecto %></strong></a><div class="tenue"><%= p.codigo %></div></td>
+            <td><%= p.integrantes %></td>
+            <td><%= p.seccion %></td>
+            <td><%= p.version %></td>
+            <td><%= fecha(p.actualizado) %></td>
+            <td><%- include('../partials/estado', { estado: p.estado }) %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+<% } %>
+<%- include('../partials/pie') %>

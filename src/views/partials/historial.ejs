@@ -1,0 +1,11 @@
+<section class="tarjeta" id="historial">
+  <h2>Historial</h2>
+  <ol class="historial">
+    <% eventos.forEach(e => { %>
+      <li class="evento evento-<%= e.tipo %>">
+        <div class="evento-cabecera"><strong><%= EVENTOS[e.tipo] %></strong> <span class="tenue">· versión <%= e.version %> · <%= fecha(e.fecha) %></span></div>
+        <% if (e.comentario) { %><div class="evento-comentario pre"><%= e.comentario %></div><% } %>
+      </li>
+    <% }) %>
+  </ol>
+</section>

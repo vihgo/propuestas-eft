@@ -1,0 +1,8 @@
+<%# Diagrama de clases de solo lectura, construido desde los datos guardados %>
+<section class="tarjeta">
+  <div class="titulo-con-boton"><h2>Diagrama de clases</h2><button type="button" class="boton boton-claro boton-chico" data-ampliar>Ampliar</button></div>
+  <script type="application/json" id="modelo-diagrama"><%- JSON.stringify(form.modeloDiagrama(d)).replace(/</g, '\\u003c') %></script>
+  <div class="diagrama" data-diagrama data-modelo="modelo-diagrama" data-lista="#lista-diagrama"></div>
+  <ul class="verificacion" id="lista-diagrama"></ul>
+</section>
+<script src="/diagrama.js"></script>

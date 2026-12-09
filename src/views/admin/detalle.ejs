@@ -1,0 +1,44 @@
+<%- include('../partials/cabecera', { tituloPagina: p.nombre_proyecto, esAdmin: true, claseBody: 'admin' }) %>
+<p class="volver"><a class="boton boton-texto" href="/admin">← Volver a la lista</a></p>
+<div class="encabezado-propuesta">
+  <div>
+    <h1><%= p.nombre_proyecto %></h1>
+    <p class="tenue"><%= p.seccion %> · <%= p.integrantes %> · código <strong><%= p.codigo %></strong> · versión <%= p.version %> · enviada <%= fecha(p.creado) %></p>
+  </div>
+  <%- include('../partials/estado', { estado: p.estado }) %>
+</div>
+
+<% if (cruces.length) { %>
+  <div class="alerta alerta-aviso">
+    <strong>Atención:</strong> algún integrante de este equipo también aparece en
+    <% cruces.forEach((c, i) => { %><a href="/admin/propuesta/<%= c.id %>"><%= c.nombre_proyecto %></a> (<%= ESTADOS[c.estado].texto.toLowerCase() %>)<%= i < cruces.length - 1 ? ', ' : '' %><% }) %>.
+  </div>
+<% } %>
+
+<div class="dos-columnas">
+  <div>
+    <%- include('../partials/historial') %>
+    <%- include('../partials/respuestas', { d: p.datos }) %>
+  </div>
+  <aside>
+    <section class="tarjeta panel-lateral">
+      <h2>Revisión</h2>
+      <% if (error) { %><div class="alerta alerta-error"><%= error %></div><% } %>
+      <form method="post" action="/admin/propuesta/<%= p.id %>/revision" class="formulario">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <div class="opciones-decision">
+          <label class="decision decision-aprobada"><input type="radio" name="decision" value="aprobada" required> Aprobar</label>
+          <label class="decision decision-observada"><input type="radio" name="decision" value="observada"> Observaciones</label>
+          <label class="decision decision-rechazada"><input type="radio" name="decision" value="rechazada"> Rechazar</label>
+        </div>
+        <%- include('../partials/campo', { nombre: 'comentario', etiqueta: 'Comentario para el equipo', tipo: 'textarea', filas: 6, max: 4000, ayuda: 'Obligatorio para observaciones y rechazo. El equipo lo verá con su código.' }) %>
+        <button class="boton boton-ancho" type="submit">Guardar revisión</button>
+      </form>
+      <form method="post" action="/admin/propuesta/<%= p.id %>/eliminar" onsubmit="return confirm('¿Eliminar definitivamente esta propuesta y su historial?');" class="eliminar">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button class="boton-enlace" type="submit">Eliminar propuesta</button>
+      </form>
+    </section>
+  </aside>
+</div>
+<%- include('../partials/pie') %>

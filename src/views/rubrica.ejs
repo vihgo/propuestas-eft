@@ -1,0 +1,84 @@
+<%- include('partials/cabecera', { tituloPagina: 'Qué se evaluará' }) %>
+<%
+  const grupos = [
+    { titulo: 'EA1 · Modelo orientado a objetos', peso: '14%', clase: 'ea1', items: [
+      ['Paradigma orientado a objetos', 3, 'Toda la lógica está dentro de clases, y cada atributo y método tiene su tipo declarado.', 'Piensa tu negocio como un conjunto de clases, no como una lista de pasos.'],
+      ['Estructuras de control y métodos', 2, 'Condicionales y ciclos dentro de métodos con parámetros y retorno; al menos un método sobrecargado.', 'Identifica cálculos o reglas de tu negocio que se resuelvan dentro de un método.'],
+      ['Encapsulamiento y colaboración', 4, 'Atributos privados, constructores con parámetros, métodos de acceso y clases que se relacionan entre sí.', 'Define bien los atributos de cada clase: son la base de todo lo demás.'],
+      ['Polimorfismo y excepciones', 2, 'Un método redefinido en las clases hijas con un resultado distinto y visible; errores esperados capturados con su tipo específico.', 'El método que cada clase hija redefine debe producir algo que el usuario vea distinto.'],
+      ['Colecciones', 3, 'Los objetos se guardan en colecciones con tipo y se agregan, recorren y eliminan con sus operaciones.', 'Tu aplicación manejará muchos registros de la clase padre: piensa cómo se recorrerán.'],
+    ]},
+    { titulo: 'EA2 · Interfaz gráfica y arquitectura', peso: '14%', clase: 'ea2', items: [
+      ['Configuración del proyecto', 2, 'Proyecto con el framework gráfico configurado, descriptor de módulo y clase de inicio que muestra la vista principal.', ''],
+      ['Diseño de vistas', 2, 'Vistas diseñadas con la herramienta visual y vinculadas correctamente a su controlador.', ''],
+      ['Eventos del controlador', 2, 'Estado inicial de la pantalla y un manejador para cada acción del usuario.', 'Lista las acciones que hará el usuario: cada una será un evento.'],
+      ['Tabla con filtro dinámico', 2, 'Tabla que muestra los objetos y se filtra mientras el usuario escribe, sin botón de búsqueda.', 'Elige columnas y un criterio de búsqueda que tengan sentido para tu negocio.'],
+      ['Ventana secundaria y validaciones', 2, 'Una segunda ventana que entrega datos a la principal, y validaciones con mensajes claros.', 'Define qué hará el usuario en la segunda ventana y qué datos podrían venir mal.'],
+      ['Patrón DAO / Repository', 2, 'Una interfaz de acceso a datos, su implementación y un Repository; el controlador solo usa el Repository.', ''],
+      ['Integración', 2, 'Todas las acciones funcionan de principio a fin sin errores.', ''],
+    ]},
+    { titulo: 'EA3 · Base de datos y trabajo colaborativo', peso: '12%', clase: 'ea3', items: [
+      ['Conector de base de datos', 1, 'El controlador del motor declarado en el gestor de dependencias.', ''],
+      ['Esquema de base de datos', 2, 'Tablas con claves primarias y foráneas, tipos adecuados y normalizadas; se entrega el script y el MER.', 'Cada clase de tu modelo tendrá que guardarse: un buen modelo facilita el esquema.'],
+      ['Clase de conexión', 2, 'Una sola clase con los parámetros de conexión, que la obtiene y la cierra, liberando los recursos siempre.', ''],
+      ['Operaciones con la base de datos', 3, 'Consultar, insertar y eliminar con sentencias parametrizadas, convirtiendo resultados en objetos y verificando filas afectadas.', ''],
+      ['Implementación del acceso a datos', 2, 'La implementación cumple el contrato y el resto de la aplicación no depende de ella.', ''],
+      ['Repositorio Git', 2, 'Repositorio público con al menos 10 commits descriptivos, una rama fusionada y participación de ambos.', 'Creen el repositorio al comenzar y repartan el trabajo desde el inicio.'],
+    ]},
+  ];
+  const defensa = [
+    ['Exposición', 5, 'Expone el aspecto sorteado sin leer, con lenguaje técnico y dentro del tiempo.'],
+    ['Jerarquía y polimorfismo', 15, 'Explica la clase padre abstracta, las clases hijas, la interfaz y dónde ocurre el polimorfismo.'],
+    ['Arquitectura MVC', 15, 'Explica qué hace cada capa, cómo responden los eventos y por qué separar responsabilidades.'],
+    ['Flujo interfaz y base de datos', 12, 'Narra el recorrido completo de una operación, desde el clic hasta la base de datos y de vuelta a la tabla.'],
+    ['Participación en Git', 13, 'Muestra sus commits en distintos momentos y explica en qué rama trabajó.'],
+  ];
+%>
+<h1>¿Qué se evaluará en tu proyecto?</h1>
+<p class="destacado">El Examen Transversal se evalúa con una pauta de indicadores. Conocerla antes de definir el proyecto te ayuda a elegir un caso que permita demostrarlos todos.</p>
+
+<div class="reparto">
+  <div class="reparto-bloque reparto-grupal"><span>40%</span>Encargo grupal: la aplicación, la base de datos y el repositorio</div>
+  <div class="reparto-bloque reparto-individual"><span>60%</span>Defensa individual: lo que cada integrante sabe explicar</div>
+</div>
+
+<div class="alerta alerta-aviso"><strong>Condición de evaluación:</strong> si la aplicación no compila o no se conecta a la base de datos, no se puede evaluar y el equipo obtiene la nota mínima.</div>
+
+<% grupos.forEach(g => { %>
+  <section class="tarjeta">
+    <h2 class="titulo-grupo <%= g.clase %>"><%= g.titulo %> <span class="peso"><%= g.peso %></span></h2>
+    <table class="tabla tabla-rubrica">
+      <thead><tr><th>Qué se evalúa</th><th>%</th><th>Qué se espera ver</th><th>Para tu propuesta</th></tr></thead>
+      <tbody>
+        <% g.items.forEach(([t, p, d, tip]) => { %>
+          <tr><td><strong><%= t %></strong></td><td><%= p %></td><td><%= d %></td><td class="tenue"><%= tip %></td></tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </section>
+<% }) %>
+
+<section class="tarjeta">
+  <h2 class="titulo-grupo defensa">Defensa individual <span class="peso">60%</span></h2>
+  <p>El equipo tiene 15 minutos. El aspecto que expone cada integrante (modelo, interfaz o base de datos) se sortea el mismo día, y luego el docente pregunta a cada uno sobre lo que no expuso. No se permite leer.</p>
+  <table class="tabla tabla-rubrica">
+    <thead><tr><th>Qué se evalúa</th><th>%</th><th>Qué debe demostrar cada estudiante</th></tr></thead>
+    <tbody>
+      <% defensa.forEach(([t, p, d]) => { %>
+        <tr><td><strong><%= t %></strong></td><td><%= p %></td><td><%= d %></td></tr>
+      <% }) %>
+    </tbody>
+  </table>
+</section>
+
+<section class="tarjeta">
+  <h2>Cómo usar esto para definir tu proyecto</h2>
+  <ul>
+    <li>Elige un negocio con una clase padre que no tenga sentido instanciar y al menos dos clases hijas que se comporten distinto en un mismo método.</li>
+    <li>Asegúrate de que el usuario pueda registrar, ver, editar y eliminar datos, y que tenga sentido buscarlos en una tabla.</li>
+    <li>Piensa en una segunda ventana con un propósito claro y en los datos que habrá que validar.</li>
+    <li>Diseña un modelo que ambos integrantes entiendan: el 60% de la nota depende de que cada uno sepa explicarlo.</li>
+  </ul>
+  <p><a class="boton" href="/propuesta/nueva">Completar la propuesta</a></p>
+</section>
+<%- include('partials/pie') %>

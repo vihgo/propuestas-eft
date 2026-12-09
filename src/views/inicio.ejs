@@ -1,0 +1,32 @@
+<%- include('partials/cabecera') %>
+<section class="portada">
+  <h1>Propuesta de proyecto</h1>
+  <p class="destacado">Antes de comenzar el desarrollo del Examen Transversal, cada equipo debe enviar la definición de su proyecto para que el docente la apruebe. Un caso no aprobado no puede ser evaluado.</p>
+  <div class="alerta alerta-info"><strong>Antes de empezar:</strong> revisa <a href="/rubrica">qué se evaluará en el proyecto</a>. Te ayudará a elegir un caso que permita demostrar todos los indicadores.</div>
+  <div class="grilla-2 tarjetas-portada">
+    <div class="tarjeta">
+      <h2>Enviar una propuesta</h2>
+      <p>Un solo integrante completa el formulario en nombre del equipo. Ten a mano:</p>
+      <ul>
+        <li>Nombre y correo institucional (@duocuc.cl) de ambos integrantes.</li>
+        <li>La clase padre, sus clases hijas y el método que redefinen.</li>
+        <li>Lo que mostrará la tabla, cómo funcionará el filtro y para qué servirá la segunda ventana.</li>
+      </ul>
+      <% if (plazoCerrado) { %>
+        <p class="aviso">El plazo para enviar propuestas nuevas terminó.</p>
+      <% } else { %>
+        <a class="boton" href="/propuesta/nueva">Completar el formulario</a>
+        <% if (config.fechaLimite) { %><p class="tenue">Plazo: <%= fecha(config.fechaLimite) %></p><% } %>
+      <% } %>
+    </div>
+    <div class="tarjeta">
+      <h2>Consultar una propuesta</h2>
+      <p>Al enviar la propuesta recibirás un código. Úsalo para ver si fue aprobada, leer las observaciones del docente y corregirla.</p>
+      <form method="post" action="/consultar" class="fila-form">
+        <%- include('partials/campo', { nombre: 'codigo', etiqueta: 'Código de la propuesta', ejemplo: 'Ej: K7QM-2XPA', max: 12, req: true, autocompletar: 'off', error: error }) %>
+        <button class="boton" type="submit">Consultar</button>
+      </form>
+    </div>
+  </div>
+</section>
+<%- include('partials/pie') %>

@@ -1,0 +1,41 @@
+<%# Muestra todas las respuestas de una propuesta (vista del equipo y del docente) %>
+<section class="tarjeta">
+  <h2>Equipo</h2>
+  <table class="tabla">
+    <thead><tr><th>Integrante</th><th>Correo</th></tr></thead>
+    <tbody>
+      <% d.integrantes.forEach(i => { %>
+        <tr><td><%= i.nombre %></td><td><%= i.correo %></td></tr>
+      <% }) %>
+    </tbody>
+  </table>
+  <% if (d.acepta === 'si') { %><p class="tenue">✓ El equipo aceptó que la propuesta es el diseño básico del programa y que no determina el resultado final.</p><% } %>
+</section>
+<%- include('diagrama', { d }) %>
+<% form.SECCIONES.forEach((s, n) => {
+     const visibles = s.campos.filter(c => c.tipo === 'tipos' || (c.k && d[c.k]));
+     if (!visibles.length) return; %>
+  <section class="tarjeta">
+    <h2><%= n + 1 %>. <%= s.titulo %></h2>
+    <dl class="respuestas">
+      <% visibles.forEach(c => { %>
+        <% if (c.tipo === 'tipos') { %>
+          <dt><%= c.label %></dt>
+          <dd>
+            <table class="tabla">
+              <thead><tr><th>Clase</th><th>Atributos propios</th><th>Qué hace distinto</th></tr></thead>
+              <tbody>
+                <% form.tiposCompletos(d).forEach(t => { %>
+                  <tr><td><strong><%= t.nombre %></strong></td><td class="pre"><%= t.atributos %></td><td class="pre"><%= t.comportamiento %></td></tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </dd>
+        <% } else { %>
+          <dt><%= c.label %></dt>
+          <dd class="pre"><%= d[c.k] %></dd>
+        <% } %>
+      <% }) %>
+    </dl>
+  </section>
+<% }) %>

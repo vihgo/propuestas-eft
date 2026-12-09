@@ -1,0 +1,10 @@
+<%- include('../partials/cabecera', { tituloPagina: 'Ingreso docente' }) %>
+<section class="tarjeta angosta">
+  <h1>Panel docente</h1>
+  <p class="tenue">Ingresa la contraseña para revisar las propuestas.</p>
+  <form method="post" action="/admin/login" class="formulario">
+    <%- include('../partials/campo', { nombre: 'password', etiqueta: 'Contraseña', tipo: 'password', req: true, autocompletar: 'current-password', error: error }) %>
+    <button class="boton boton-ancho" type="submit">Ingresar</button>
+  </form>
+</section>
+<%- include('../partials/pie') %>

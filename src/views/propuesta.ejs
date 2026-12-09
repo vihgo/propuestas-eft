@@ -1,0 +1,33 @@
+<%- include('partials/cabecera', { tituloPagina: p.nombre_proyecto }) %>
+<% if (nuevo) { %>
+  <div class="alerta alerta-exito">
+    <strong>Propuesta enviada.</strong> Guarda este código para consultar el estado y las observaciones:
+    <div class="codigo-grande"><%= p.codigo %></div>
+    <div class="tenue">Enlace directo: <a href="<%= enlace %>"><%= enlace %></a></div>
+  </div>
+<% } %>
+<div class="encabezado-propuesta">
+  <div>
+    <h1><%= p.nombre_proyecto %></h1>
+    <p class="tenue"><%= p.seccion %> · código <strong><%= p.codigo %></strong> · versión <%= p.version %> · actualizada <%= fecha(p.actualizado) %></p>
+  </div>
+  <div class="derecha">
+    <%- include('partials/estado', { estado: p.estado }) %>
+    <% if (editable) { %><a class="boton" href="/propuesta/<%= p.codigo %>/editar">Corregir propuesta</a><% } %>
+  </div>
+</div>
+
+<% const ultima = eventos.find(e => ['aprobada', 'observada', 'rechazada'].includes(e.tipo)); %>
+<% if (p.estado === 'aprobada') { %>
+  <div class="alerta alerta-exito"><strong>Propuesta aprobada.</strong> El equipo puede comenzar el desarrollo.<% if (ultima && ultima.comentario) { %><div class="pre comentario"><%= ultima.comentario %></div><% } %></div>
+<% } else if (p.estado === 'observada' && ultima) { %>
+  <div class="alerta alerta-aviso"><strong>El docente dejó observaciones.</strong> Corrige la propuesta y vuelve a enviarla.<div class="pre comentario"><%= ultima.comentario %></div></div>
+<% } else if (p.estado === 'rechazada' && ultima) { %>
+  <div class="alerta alerta-error"><strong>La propuesta fue rechazada.</strong> Revisa el comentario y envía una nueva versión.<div class="pre comentario"><%= ultima.comentario %></div></div>
+<% } else { %>
+  <div class="alerta alerta-info">La propuesta está en revisión. Vuelve a consultar más adelante.</div>
+<% } %>
+
+<%- include('partials/respuestas', { d: p.datos }) %>
+<%- include('partials/historial') %>
+<%- include('partials/pie') %>

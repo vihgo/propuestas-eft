@@ -1,0 +1,29 @@
+<%#
+  Campo de texto delineado de Material Design 3.
+  Parámetros: nombre, etiqueta, valor, tipo ('text' | 'email' | 'password' | 'search' | 'textarea' | 'select'),
+  ayuda, error, max, req, filas, ejemplo (placeholder), opciones ([{ valor, texto }]), autocompletar, extra (clase)
+%>
+<%
+  const tipoCampo = locals.tipo || 'text';
+  const idCampo = 'c-' + nombre.replace(/[^a-zA-Z0-9]+/g, '-').replace(/-+$/, '');
+  const idApoyo = idCampo + '-apoyo';
+  const conApoyo = true;
+  const valorCampo = locals.valor == null ? '' : locals.valor;
+%>
+<div class="campo<%= locals.error ? ' con-error' : '' %><%= locals.extra ? ' ' + locals.extra : '' %>" data-campo="<%= nombre %>">
+  <div class="campo-texto<%= tipoCampo === 'textarea' ? ' es-area' : '' %><%= tipoCampo === 'select' ? ' es-select' : '' %>">
+    <% if (tipoCampo === 'textarea') { %>
+      <textarea id="<%= idCampo %>" name="<%= nombre %>" rows="<%= locals.filas || 4 %>" <% if (locals.max) { %>maxlength="<%= locals.max %>"<% } %> placeholder="<%= locals.ejemplo || ' ' %>" <%= locals.req ? 'required' : '' %> <% if (conApoyo) { %>aria-describedby="<%= idApoyo %>"<% } %> <%= locals.error ? 'aria-invalid=true' : '' %>><%= valorCampo %></textarea>
+    <% } else if (tipoCampo === 'select') { %>
+      <select id="<%= idCampo %>" name="<%= nombre %>" <%= locals.req ? 'required' : '' %> <% if (conApoyo) { %>aria-describedby="<%= idApoyo %>"<% } %>>
+        <% (locals.opciones || []).forEach(o => { %>
+          <option value="<%= o.valor %>" <%= String(valorCampo) === String(o.valor) ? 'selected' : '' %>><%= o.texto %></option>
+        <% }) %>
+      </select>
+    <% } else { %>
+      <input id="<%= idCampo %>" type="<%= tipoCampo %>" name="<%= nombre %>" value="<%= valorCampo %>" <% if (locals.max) { %>maxlength="<%= locals.max %>"<% } %> placeholder="<%= locals.ejemplo || ' ' %>" <%= locals.req ? 'required' : '' %> <% if (locals.autocompletar) { %>autocomplete="<%= locals.autocompletar %>"<% } %> <% if (conApoyo) { %>aria-describedby="<%= idApoyo %>"<% } %> <%= locals.error ? 'aria-invalid=true' : '' %>>
+    <% } %>
+    <label class="campo-texto__etiqueta" for="<%= idCampo %>"><%= etiqueta %><%= locals.req ? ' *' : '' %></label>
+  </div>
+  <span class="campo__apoyo<%= locals.error ? ' campo__apoyo--error' : '' %>" id="<%= idApoyo %>" data-ayuda="<%= locals.ayuda || '' %>" aria-live="polite"><%= locals.error || locals.ayuda || '' %></span>
+</div>

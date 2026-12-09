@@ -1,0 +1,106 @@
+<%- include('partials/cabecera', { tituloPagina: 'Formulario' }) %>
+<%
+  const hayErrores = Object.keys(errores).length > 0;
+  const opcionesSeccion = [{ valor: '', texto: 'Selecciona...' }].concat(config.secciones.map(o => ({ valor: o, texto: o })));
+  const campo = (c, extra) => include('partials/campo', Object.assign({
+    nombre: c.k, etiqueta: c.label, valor: datos[c.k], ayuda: c.ayuda, error: errores[c.k],
+    max: c.max, req: c.req, filas: c.filas || 4, ejemplo: c.placeholder,
+    tipo: c.tipo === 'seccion' ? 'select' : c.tipo, opciones: c.tipo === 'seccion' ? opcionesSeccion : null,
+  }, extra || {}));
+%>
+<div class="encabezado-pagina">
+  <h1><%= propuesta ? 'Corregir la propuesta' : 'Nueva propuesta de proyecto' %></h1>
+  <% if (propuesta) { %>
+    <p class="tenue">Código <strong><%= propuesta.codigo %></strong> · al guardar, la propuesta vuelve a quedar en revisión.</p>
+  <% } else { %>
+    <p class="tenue">Los campos marcados con * son obligatorios. Responde con tus palabras. Antes de empezar, revisa <a href="/rubrica" target="_blank">qué se evaluará en el proyecto</a>: te ayudará a definirlo.</p>
+  <% } %>
+</div>
+<% if (hayErrores) { %>
+  <div class="alerta alerta-error" role="alert">Hay <%= Object.keys(errores).length %> campo(s) por corregir. Están marcados en rojo.</div>
+<% } %>
+
+<form method="post" action="<%= accion %>" class="formulario" id="form-propuesta" novalidate
+      data-obligatorios="<%= JSON.stringify(form.SECCIONES.flatMap(s => s.campos.filter(c => c.k && c.req && c.tipo !== 'tipos').map(c => c.k))) %>"
+      data-min-tipos="<%= form.MIN_TIPOS %>" data-max-tipos="<%= form.MAX_TIPOS %>" data-integrantes="<%= form.INTEGRANTES %>" data-dominio-correo="<%= form.DOMINIO_CORREO %>">
+  <section class="tarjeta">
+    <h2>Integrantes del equipo</h2>
+    <% datos.integrantes.forEach((i, n) => { %>
+      <fieldset class="grupo">
+        <legend>Integrante <%= n + 1 %></legend>
+        <div class="grilla-2">
+          <%- include('partials/campo', { nombre: `integrantes[${n}][nombre]`, etiqueta: 'Nombre completo', valor: i.nombre, max: 100, req: true, error: errores[`integrantes.${n}.nombre`], autocompletar: 'off' }) %>
+          <%- include('partials/campo', { nombre: `integrantes[${n}][correo]`, etiqueta: 'Correo institucional', tipo: 'email', valor: i.correo, max: 120, req: true, error: errores[`integrantes.${n}.correo`], autocompletar: 'off', ejemplo: 'nombre.apellido@' + form.DOMINIO_CORREO, ayuda: 'Debe terminar en @' + form.DOMINIO_CORREO + '.' }) %>
+        </div>
+      </fieldset>
+    <% }) %>
+  </section>
+
+  <% form.SECCIONES.forEach((s, n) => { %>
+    <% if (s.id === 'modelo') { %><div class="bloque-modelo"><div class="columna-campos"><% } %>
+    <section class="tarjeta" id="sec-<%= s.id %>">
+      <h2><%= n + 1 %>. <%= s.titulo %></h2>
+      <% if (s.ayuda) { %><p class="descripcion-seccion"><%= s.ayuda %></p><% } %>
+      <% if (s.nota) { %>
+        <div class="nota"><strong><%= s.nota.titulo %></strong><p><%= s.nota.texto %></p></div>
+      <% } %>
+      <% s.campos.forEach(c => { %>
+        <% if (c.tipo === 'tipos') { %>
+          <div class="bloque-hijas">
+            <h3><%= c.label %></h3>
+            <p class="descripcion-seccion">Al menos <%= form.MIN_TIPOS %>. Cada una hereda de la clase padre y redefine el método indicado arriba con un comportamiento distinto.</p>
+            <% datos.tipos.forEach((t, j) => {
+                 const tieneAlgo = t.nombre || t.atributos || t.comportamiento || errores[`tipos.${j}.nombre`];
+                 const opcional = j >= form.MIN_TIPOS; %>
+              <% if (opcional) { %><details class="grupo-opcional" <%= tieneAlgo ? 'open' : '' %>><summary>Agregar clase hija <%= j + 1 %> (opcional)</summary><% } %>
+              <fieldset class="grupo">
+                <legend>Clase hija <%= j + 1 %></legend>
+                <%- include('partials/campo', { nombre: `tipos[${j}][nombre]`, etiqueta: 'Nombre de la clase', valor: t.nombre, req: !opcional, max: 60, error: errores[`tipos.${j}.nombre`], ejemplo: 'Ej: Libro' }) %>
+                <%- include('partials/campo', { nombre: `tipos[${j}][atributos]`, etiqueta: 'Atributos propios', tipo: 'textarea', req: !opcional, filas: 3, valor: t.atributos, max: 500, error: errores[`tipos.${j}.atributos`], ayuda: 'Uno por línea, con su tipo de dato.' }) %>
+                <%- include('partials/campo', { nombre: `tipos[${j}][comportamiento]`, etiqueta: 'Qué hace distinto en el método redefinido', tipo: 'textarea', req: !opcional, filas: 3, valor: t.comportamiento, max: 500, error: errores[`tipos.${j}.comportamiento`], ayuda: 'Explica el resultado del método para esta clase.' }) %>
+              </fieldset>
+              <% if (opcional) { %></details><% } %>
+            <% }) %>
+          </div>
+        <% } else if (c.tipo === 'recordatorio') { %>
+          <div class="nota nota-interfaz">
+            <strong><%= c.titulo %></strong>
+            <% c.parrafos.forEach(([et, tx]) => { %><p><% if (et) { %><b><%= et %></b> <% } %><%= tx %></p><% }) %>
+          </div>
+        <% } else { %>
+          <%- campo(c) %>
+        <% } %>
+      <% }) %>
+    </section>
+    <% if (s.id === 'registro') { %></div>
+    <aside class="panel-diagrama">
+      <section class="tarjeta pegajosa">
+        <div class="titulo-con-boton"><h2>Tu diagrama de clases</h2><button type="button" class="boton boton-claro boton-chico" data-ampliar>Ampliar</button></div>
+        <p class="descripcion-seccion">Se completa solo mientras escribes las secciones 2 y 3. Lo gris punteado está pendiente; la interfaz aparece como recordatorio.</p>
+        <div class="diagrama" data-diagrama data-formulario="form-propuesta" data-lista="#lista-diagrama"></div>
+        <ul class="verificacion" id="lista-diagrama"></ul>
+      </section>
+    </aside>
+    </div><% } %>
+  <% }) %>
+
+  <section class="tarjeta condiciones <%= errores.acepta ? 'con-error' : '' %>" id="sec-condiciones">
+    <h2>Antes de enviar</h2>
+    <p>Lo que envías es una <strong>propuesta</strong>: describe lo básico que el programa debe tener en su diseño. Sirve para que el docente verifique que el proyecto cumple lo mínimo y pueda orientar al equipo a tiempo.</p>
+    <p><strong>La propuesta no determina el resultado final.</strong> Durante el desarrollo el proyecto puede crecer y ajustarse, y la nota del examen se obtiene con la rúbrica, al evaluar el programa entregado y la defensa.</p>
+    <label class="aceptar">
+      <input type="checkbox" name="acepta" value="si" id="acepta" <%= (datos.acepta === 'si' && hayErrores) ? 'checked' : '' %>>
+      <span>Entendemos que esta propuesta es el diseño básico del programa y que no determina el resultado final del examen.</span>
+    </label>
+    <% if (errores.acepta) { %><span class="campo__apoyo campo__apoyo--error"><%= errores.acepta %></span><% } %>
+  </section>
+
+  <div class="acciones">
+    <p class="resumen-validacion" id="resumen-validacion" aria-live="polite"></p>
+    <a class="boton boton-texto" href="<%= propuesta ? '/propuesta/' + propuesta.codigo : '/' %>">Cancelar</a>
+    <button class="boton" type="submit" id="boton-enviar"><%= propuesta ? 'Guardar y reenviar' : 'Enviar propuesta' %></button>
+  </div>
+</form>
+<script src="/diagrama.js"></script>
+<script src="/validacion.js"></script>
+<%- include('partials/pie') %>
