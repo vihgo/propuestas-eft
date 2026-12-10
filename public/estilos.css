@@ -102,7 +102,7 @@ main { padding: 24px 24px 48px; }
   .marca-taza { width: 19px; height: 21px; }
   .marca-codigo { font-size: 10px; line-height: 11px; letter-spacing: 0.3px; }
 }
-.salir { margin: 0 0 0 auto; }
+.salir { margin: 0 0 0 8px; }
 
 .encabezado-pagina { margin-bottom: 24px; }
 .encabezado-pagina h1 { margin-bottom: 4px; }
@@ -471,7 +471,8 @@ body:has(.ampliado)::after { content: ""; position: fixed; inset: 0; background:
 
 /* ---------------------------------------------------------- Menú de navegación (cabecera) */
 .marca { flex: none; }
-.navegacion { margin-left: 16px; }
+/* margin-left: auto empuja el menú (y lo que venga después) al extremo derecho de la barra */
+.navegacion { margin-left: auto; }
 .navegacion ul { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 4px; }
 .navegacion a {
   position: relative; display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: var(--md-shape-full);
@@ -497,6 +498,7 @@ body:has(.ampliado)::after { content: ""; position: fixed; inset: 0; background:
   .marca-titulo { font-size: 16px; line-height: 20px; }
   /* Sin JavaScript el menú se muestra en línea; con JavaScript se despliega desde el botón */
   .navegacion { margin-left: 0; }
+  .salir { margin-left: auto; }
   .js .navegacion {
     display: none; position: absolute; top: 100%; left: 0; right: 0; z-index: 40;
     background: var(--md-surface-container); box-shadow: var(--md-elev-2); border-radius: 0 0 var(--md-shape-lg) var(--md-shape-lg);

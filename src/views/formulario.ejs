@@ -87,7 +87,8 @@
   <section class="tarjeta condiciones <%= errores.acepta ? 'con-error' : '' %>" id="sec-condiciones">
     <div class="titulo-seccion"><h2>Antes de enviar</h2><a class="enlace-guia" href="/guia#guia-enviar" target="_blank" rel="noopener">Ver guía</a></div>
     <p>Lo que envías es una <strong>propuesta</strong>: describe lo básico que el programa debe tener en su diseño. Sirve para que el docente verifique que el proyecto cumple lo mínimo y pueda orientar al equipo a tiempo.</p>
-    <p><strong>La propuesta no determina el resultado final.</strong> Durante el desarrollo el proyecto puede crecer y ajustarse, y la nota del examen se obtiene con la rúbrica, al evaluar el programa entregado y la defensa.</p>
+    <p><strong>La información declarada en este formulario no determina el resultado final.</strong> Durante el desarrollo el proyecto puede crecer y ajustarse. </p>
+    <p>La nota del examen se obtiene con la rúbrica, al evaluar el programa entregado y la defensa.</p>
     <label class="aceptar">
       <input type="checkbox" name="acepta" value="si" id="acepta" <%= (datos.acepta === 'si' && hayErrores) ? 'checked' : '' %>>
       <span>Entendemos que esta propuesta es el diseño básico del programa y que no determina el resultado final del examen.</span>
