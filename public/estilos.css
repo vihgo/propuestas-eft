@@ -86,7 +86,7 @@ main { padding: 24px 24px 48px; }
 
 /* Barra superior (top app bar) */
 .barra { background: var(--md-surface-container); color: var(--md-on-surface); position: sticky; top: 0; z-index: 30; }
-.barra-interior { display: flex; align-items: center; justify-content: space-between; min-height: 64px; gap: 16px; }
+.barra-interior { position: relative; display: flex; align-items: center; justify-content: flex-start; min-height: 64px; gap: 16px; }
 .marca { display: flex; align-items: center; gap: 16px; color: var(--md-on-surface); text-decoration: none; font-size: 22px; line-height: 28px; }
 .marca-logo { flex: none; display: inline-flex; }
 /* Logo: color institucional Duoc UC con contenido oscuro para mantener el contraste */
@@ -102,7 +102,7 @@ main { padding: 24px 24px 48px; }
   .marca-taza { width: 19px; height: 21px; }
   .marca-codigo { font-size: 10px; line-height: 11px; letter-spacing: 0.3px; }
 }
-.salir { margin: 0; }
+.salir { margin: 0 0 0 auto; }
 
 .encabezado-pagina { margin-bottom: 24px; }
 .encabezado-pagina h1 { margin-bottom: 4px; }
@@ -468,3 +468,48 @@ body:has(.ampliado)::after { content: ""; position: fixed; inset: 0; background:
   .que-porque, .comparacion { grid-template-columns: 1fr; gap: 12px; }
   .indice-guia ol { columns: 1; }
 }
+
+/* ---------------------------------------------------------- Menú de navegación (cabecera) */
+.marca { flex: none; }
+.navegacion { margin-left: 16px; }
+.navegacion ul { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 4px; }
+.navegacion a {
+  position: relative; display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: var(--md-shape-full);
+  color: var(--md-on-surface-variant); text-decoration: none; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px;
+  transition: background 0.15s, color 0.15s;
+}
+.navegacion a:hover { background: rgba(25, 28, 32, 0.08); color: var(--md-on-surface); }
+.navegacion a:focus-visible { outline: 3px solid var(--md-primary); outline-offset: 2px; }
+.navegacion a.activo { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.boton-menu {
+  display: none; flex: none; width: 48px; height: 48px; margin-left: -8px; padding: 0; border: 0; border-radius: var(--md-shape-full);
+  background: transparent; color: var(--md-on-surface); cursor: pointer; place-items: center;
+}
+.boton-menu:hover { background: rgba(25, 28, 32, 0.08); }
+.boton-menu:focus-visible { outline: 3px solid var(--md-primary); outline-offset: 0; }
+.boton-menu .icono-cerrar { display: none; }
+.menu-abierto .boton-menu .icono-menu { display: none; }
+.menu-abierto .boton-menu .icono-cerrar { display: block; }
+
+@media (max-width: 900px) {
+  .js .boton-menu { display: grid; }
+  .barra-interior { gap: 8px; }
+  .marca-titulo { font-size: 16px; line-height: 20px; }
+  /* Sin JavaScript el menú se muestra en línea; con JavaScript se despliega desde el botón */
+  .navegacion { margin-left: 0; }
+  .js .navegacion {
+    display: none; position: absolute; top: 100%; left: 0; right: 0; z-index: 40;
+    background: var(--md-surface-container); box-shadow: var(--md-elev-2); border-radius: 0 0 var(--md-shape-lg) var(--md-shape-lg);
+    padding: 8px 12px 12px;
+  }
+  .js .menu-abierto .navegacion { display: block; animation: menu-entrar 0.15s ease-out; }
+  .js .navegacion ul { flex-direction: column; align-items: stretch; gap: 2px; }
+  .js .navegacion a { display: flex; height: 56px; padding: 0 20px; font-size: 16px; }
+  .marca { flex: 1 1 auto; min-width: 0; }
+  .marca-titulo { white-space: normal; min-width: 0; }
+  .boton-en-barra { padding: 0 8px; }
+}
+@keyframes menu-entrar { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .js .menu-abierto .navegacion { animation: none; } }
+.boton-en-barra .texto-corto { display: none; }
+@media (max-width: 600px) { .boton-en-barra .texto-largo { display: none; } .boton-en-barra .texto-corto { display: inline; } }

@@ -26,7 +26,9 @@ app.set('trust proxy', 1);   // Railway entrega las peticiones a través de un p
 
 app.use(express.urlencoded({ extended: true, limit: '200kb' }));
 app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
+app.locals.version = Date.now().toString(36);   // cambia en cada despliegue: evita estilos y scripts en caché
 app.use((req, res, next) => {
+  res.locals.rutaActual = req.path;
   res.set('X-Content-Type-Options', 'nosniff');
   res.set('X-Frame-Options', 'DENY');
   res.set('Referrer-Policy', 'same-origin');

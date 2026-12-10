@@ -101,6 +101,6 @@
     <button class="boton" type="submit" id="boton-enviar"><%= propuesta ? 'Guardar y reenviar' : 'Enviar propuesta' %></button>
   </div>
 </form>
-<script src="/diagrama.js"></script>
-<script src="/validacion.js"></script>
+<script src="/diagrama.js?v=<%= version %>"></script>
+<script src="/validacion.js?v=<%= version %>"></script>
 <%- include('partials/pie') %>
