@@ -4,6 +4,7 @@ Aplicación web para que los equipos envíen la definición de su proyecto y el 
 
 - **Equipos:** revisan qué se evaluará (página `/rubrica`) y completan un formulario con los integrantes, el caso de negocio, el modelo de clases y la interfaz gráfica, y aceptan que la propuesta es el diseño básico y no determina el resultado final. Mientras escriben, ven su **diagrama de clases** completándose en vivo. Al enviar reciben un **código** y un enlace para consultar el estado, leer las observaciones y corregir la propuesta. No necesitan cuenta.
 - **Docente:** entra a `/admin` con una contraseña, ve los equipos y proyectos con contadores por estado, filtra por sección o estado, abre cada propuesta y la **aprueba**, **rechaza** o deja **con observaciones**. Cada decisión queda en un historial y el equipo la ve con su código. Puede descargar todo en CSV para Excel.
+- **Correos:** si se configura un proveedor, el equipo recibe un correo al enviar o corregir su propuesta y cada vez que el docente la revisa. Al aprobarla, el correo es un **ticket de aprobación** con el código de revisión.
 
 Tecnología: Node.js 20.6+, Express, EJS y **MariaDB** (también funciona con MySQL 8).
 
@@ -25,6 +26,8 @@ Tecnología: Node.js 20.6+, Express, EJS y **MariaDB** (también funciona con My
    | `NODE_ENV` | `production` |
    | `FECHA_LIMITE` | *(opcional)* Después de esta fecha no se aceptan propuestas nuevas. Ej: `2026-12-20T23:59` (hora de Chile) |
    | `TITULO` | *(opcional)* Título que aparece en la parte superior |
+   | `DATABASE_SSL` | `true` si usas el MySQL de Railway (MySQL 8 exige conexión cifrada para iniciar sesión) |
+   | Variables de correo | *(opcional)* Ver la sección **Correos a los equipos** |
 
    Si el servicio de base de datos tiene otro nombre, usa ese nombre en la referencia. Railway sugiere las variables disponibles al escribir `${{`.
 5. **Publica la URL.** En el servicio de la aplicación → **Settings** → **Networking** → **Generate Domain**. Railway entrega una dirección del tipo `https://algo.up.railway.app`.
@@ -51,6 +54,59 @@ Equipo envía ──► En revisión ──► Aprobada            (el equipo ya
 
 Para dejar observaciones o rechazar, el comentario es obligatorio. Si el panel detecta que un correo aparece en más de una propuesta, lo avisa en el detalle.
 
+## Correos a los equipos
+
+Cuando la propuesta cambia de estado se escribe a los correos de ambos integrantes:
+
+| Momento | Correo |
+|---|---|
+| El equipo envía la propuesta | «Recibimos su propuesta», con el código de revisión |
+| El equipo corrige y reenvía | «Recibimos la propuesta corregida» |
+| El docente la aprueba | **Ticket de aprobación** con el código de revisión, versión aprobada y fecha |
+| El docente deja observaciones | «Su propuesta tiene observaciones», con el comentario |
+| El docente la rechaza | «Su propuesta no fue aprobada», con el comentario |
+
+Railway no permite SMTP en los planes Free, Trial y Hobby, por eso los correos salen por HTTPS. Hay tres opciones; la recomendada es **Google Apps Script**, que envía desde tu propia cuenta institucional de Google.
+
+### Correos con Google Apps Script (recomendado)
+
+El script `apps-script/Codigo.gs` se publica en tu cuenta de Google como aplicación web. La plataforma le entrega cada correo junto con una clave secreta y el script lo envía desde tu cuenta. Solo acepta destinatarios `@duocuc.cl`. Límite de Google: 1.500 destinatarios al día en cuentas de Google Workspace (cada correo cuenta a los dos integrantes).
+
+1. Entra a [script.google.com](https://script.google.com) con tu cuenta institucional → **Nuevo proyecto**. Ponle un nombre, por ejemplo *Correo propuestas EFT*.
+2. Borra el contenido de `Código.gs` y pega el contenido de `apps-script/Codigo.gs`. Guarda.
+3. **Configuración del proyecto** (ícono de engranaje) → **Propiedades del script** → **Agregar propiedad**: nombre `TOKEN`, valor: la clave secreta (la misma de `CORREO_APPS_SCRIPT_TOKEN`). Guarda.
+4. Vuelve al editor, elige la función `probar` y presiona **Ejecutar**. Google pedirá autorizar el envío de correos: acepta con tu cuenta. Te llegará un correo de prueba.
+5. **Implementar** → **Nueva implementación** → tipo **Aplicación web**. *Ejecutar como:* **Yo**. *Quién tiene acceso:* **Cualquier usuario**. **Implementar** y copia la **URL de la aplicación web** (termina en `/exec`).
+6. En Railway, variables del servicio:
+
+   | Variable | Valor |
+   |---|---|
+   | `CORREO_APPS_SCRIPT_URL` | La URL de la aplicación web |
+   | `CORREO_APPS_SCRIPT_TOKEN` | La misma clave secreta del paso 3 |
+   | `CORREO_REMITENTE` | *(opcional)* Nombre visible, por ejemplo `Propuestas EFT` |
+   | `CORREO_RESPONDER_A` | *(opcional)* Correo al que llegarán las respuestas de los alumnos |
+
+Si cambias el código del script, publica una nueva versión en **Implementar → Gestionar implementaciones → Editar → Nueva versión**: así la URL no cambia. Si tu organización no permite el acceso **Cualquier usuario**, el panel mostrará un error de respuesta no válida; en ese caso hay que usar Resend o Brevo.
+
+### Correos con Resend o Brevo
+
+Variables en Railway:
+
+| Variable | Valor |
+|---|---|
+| `RESEND_API_KEY` *o* `BREVO_API_KEY` | La clave de la API del proveedor elegido |
+| `CORREO_REMITENTE` | Remitente, por ejemplo `Propuestas EFT <propuestas@tudominio.cl>`. Debe estar verificado en el proveedor |
+| `CORREO_RESPONDER_A` | *(opcional)* Tu correo, para que las respuestas de los alumnos te lleguen a ti |
+| `CORREO_EVENTOS` | *(opcional, cualquier opción)* Qué avisos enviar. Por defecto: `envio,reenvio,aprobada,observada,rechazada` |
+| `URL_PUBLICA` | *(opcional, cualquier opción)* Dirección para los enlaces del correo. En Railway se detecta sola |
+
+- **Resend** exige verificar un dominio propio para escribir a cualquier destinatario; sin dominio solo envía a tu propio correo.
+- **Brevo** permite verificar solo una dirección de remitente (sin dominio). Con remitentes de correo gratuito o institucional, algunos mensajes pueden llegar a spam: un dominio verificado mejora la entrega.
+
+Un fallo del correo nunca impide guardar la propuesta ni la revisión. En el detalle de cada propuesta, la tarjeta **Correos al equipo** muestra cada envío (enviado, no enviado o error con su motivo) y permite **reenviar** el correo del estado actual.
+
+Para ver los correos en tu computador sin enviarlos, agrega `CORREO_PROVEEDOR=archivo` a tu `.env`: se guardan como HTML en la carpeta `correos-de-prueba`.
+
 ## Cambiar las preguntas
 
 Todas las preguntas están en `src/formulario.js`. Cada campo tiene su texto (`label`), ayuda, largo máximo y si es obligatorio. Al modificar ese archivo y subir el cambio a GitHub, Railway vuelve a publicar la aplicación. Las respuestas ya enviadas se conservan.
@@ -67,7 +123,7 @@ Requiere Node.js 20.6 o superior y MariaDB (o MySQL) en ejecución, por ejemplo 
 3. Copia la configuración de ejemplo: `copy .env.example .env` y en `.env` reemplaza `usuario:clave` por tu usuario y contraseña de MariaDB. Si el usuario `root` no tiene contraseña, escribe `mysql://root@localhost:3306/propuestas`. No agregues `NODE_ENV=production`: en local impediría iniciar sesión en el panel.
 4. Inicia la aplicación: `npm run local`
 
-Abre `http://localhost:3000` (formulario de equipos) y `http://localhost:3000/admin` (panel, con la clave de `ADMIN_PASSWORD`). Para detenerla: Ctrl + C. Las tablas `propuesta`, `evento` y `sesion` se crean solas al iniciar.
+Abre `http://localhost:3000` (formulario de equipos) y `http://localhost:3000/admin` (panel, con la clave de `ADMIN_PASSWORD`). Para detenerla: Ctrl + C. Las tablas `propuesta`, `evento`, `notificacion` y `sesion` se crean solas al iniciar.
 
 ## Estructura
 
@@ -75,7 +131,10 @@ Abre `http://localhost:3000` (formulario de equipos) y `http://localhost:3000/ad
 src/server.js        rutas de equipos y del panel docente
 src/formulario.js    preguntas del formulario y sus validaciones
 public/diagrama.js   diagrama de clases que se dibuja con las respuestas
-src/db.js            pool de conexiones MariaDB y creación de tablas (propuesta, evento)
+src/db.js            pool de conexiones MariaDB y creación de tablas (propuesta, evento, notificacion)
+src/correo.js        envío de correos (Apps Script, Resend, Brevo o archivo) y registro de cada envío
+apps-script/Codigo.gs  script de Google que envía los correos desde la cuenta del docente
+src/plantillas-correo.js  HTML de los correos (ticket de aprobación incluido)
 src/config.js        lectura de variables de entorno
 src/views/           páginas (EJS)
 public/estilos.css   estilos

@@ -7,6 +7,7 @@ const MySQLStore = require('express-mysql-session')(session);
 const config = require('./config');
 const { pool, inicializar, conDatos } = require('./db');
 const form = require('./formulario');
+const correo = require('./correo');
 
 if (!config.databaseUrl) {
   console.error('Falta la variable DATABASE_URL (mysql://usuario:clave@host:puerto/base).');
@@ -58,6 +59,7 @@ app.locals.config = config;
 app.locals.ESTADOS = ESTADOS;
 app.locals.EVENTOS = EVENTOS;
 app.locals.form = form;
+app.locals.correoActivo = () => correo.estadoConfiguracion().activo;
 app.locals.fecha = d => new Date(d).toLocaleString('es-CL', { timeZone: 'America/Santiago', dateStyle: 'medium', timeStyle: 'short' });
 
 const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -79,6 +81,14 @@ function resumenEquipo(datos) {
 }
 
 const enrutar = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const urlBase = req => `${req.protocol}://${req.get('host')}`;
+
+const TEXTO_CORREO = {
+  enviado: r => ({ tipo: 'exito', texto: `Se envió un correo al equipo (${r.para.join(', ')}).` }),
+  omitido: r => ({ tipo: 'info', texto: `No se envió correo al equipo: ${r.detalle}` }),
+  error: r => ({ tipo: 'error', texto: `No se pudo enviar el correo al equipo. ${r.detalle}` }),
+};
+const avisoCorreo = r => (r ? TEXTO_CORREO[r.resultado](r) : null);
 
 async function buscarPorCodigo(codigo) {
   const [rows] = await pool.execute('SELECT * FROM propuesta WHERE codigo = ?', [String(codigo || '').toUpperCase().trim()]);
@@ -122,11 +132,11 @@ app.post('/propuesta', enrutar(async (req, res) => {
   }
   const r = resumenEquipo(datos);
   const json = JSON.stringify(datos);
+  let id = null;
   const con = await pool.getConnection();
   try {
     await con.beginTransaction();
     let codigo = null;
-    let id = null;
     for (let intento = 0; intento < 5 && !id; intento++) {
       codigo = nuevoCodigo();
       try {
@@ -141,20 +151,22 @@ app.post('/propuesta', enrutar(async (req, res) => {
     }
     await con.execute('INSERT INTO evento (propuesta_id, tipo, version, datos, fecha) VALUES (?, ?, 1, ?, UTC_TIMESTAMP())', [id, 'envio', json]);
     await con.commit();
-    res.redirect('/propuesta/' + codigo + '?nuevo=1');
   } catch (e) {
     await con.rollback();
     throw e;
   } finally {
     con.release();
   }
+  const nueva = await buscarPorId(id);
+  const envioCorreo = await correo.notificar('envio', { p: nueva, base: urlBase(req) });
+  res.redirect('/propuesta/' + nueva.codigo + '?nuevo=1' + (envioCorreo && envioCorreo.resultado === 'enviado' ? '&correo=1' : ''));
 }));
 
 app.get('/propuesta/:codigo', enrutar(async (req, res) => {
   const p = await buscarPorCodigo(req.params.codigo);
   if (!p) return res.status(404).render('error', { mensaje: 'No encontramos una propuesta con ese código.' });
   const eventos = await eventosDe(p.id);
-  res.render('propuesta', { p, eventos, nuevo: req.query.nuevo === '1', editable: puedeEditar(p), enlace: `${req.protocol}://${req.get('host')}/propuesta/${p.codigo}` });
+  res.render('propuesta', { p, eventos, nuevo: req.query.nuevo === '1', correoEnviado: req.query.correo === '1', editable: puedeEditar(p), enlace: `${req.protocol}://${req.get('host')}/propuesta/${p.codigo}` });
 }));
 
 app.get('/propuesta/:codigo/editar', enrutar(async (req, res) => {
@@ -194,6 +206,7 @@ app.post('/propuesta/:codigo', enrutar(async (req, res) => {
   } finally {
     con.release();
   }
+  await correo.notificar('reenvio', { p: await buscarPorId(p.id), base: urlBase(req) });
   res.redirect('/propuesta/' + p.codigo);
 }));
 
@@ -279,7 +292,10 @@ app.get('/admin/propuesta/:id', soloDocente, enrutar(async (req, res) => {
   const [cruces] = await pool.execute(
     `SELECT id, codigo, nombre_proyecto, estado FROM propuesta
      WHERE id <> ? AND (${correos.map(() => 'FIND_IN_SET(?, correos) > 0').join(' OR ')})`, [id, ...correos]);
-  res.render('admin/detalle', { p, eventos, cruces, csrf: req.session.csrf, error: null });
+  const notificaciones = await correo.notificacionesDe(id);
+  const aviso = req.session.aviso || null;
+  delete req.session.aviso;
+  res.render('admin/detalle', { p, eventos, cruces, notificaciones, aviso, csrf: req.session.csrf, error: null });
 }));
 
 app.post('/admin/propuesta/:id/revision', soloDocente, verificarCsrf, enrutar(async (req, res) => {
@@ -291,7 +307,8 @@ app.post('/admin/propuesta/:id/revision', soloDocente, verificarCsrf, enrutar(as
   if (!p) return res.status(404).render('error', { mensaje: 'La propuesta no existe.' });
   if (decision !== 'aprobada' && !comentario) {
     const eventos = await eventosDe(id);
-    return res.status(422).render('admin/detalle', { p, eventos, cruces: [], csrf: req.session.csrf, error: 'Para dejar observaciones o rechazar debes escribir un comentario para el equipo.' });
+    const notificaciones = await correo.notificacionesDe(id);
+    return res.status(422).render('admin/detalle', { p, eventos, cruces: [], notificaciones, aviso: null, csrf: req.session.csrf, error: 'Para dejar observaciones o rechazar debes escribir un comentario para el equipo.' });
   }
   const con = await pool.getConnection();
   try {
@@ -305,7 +322,22 @@ app.post('/admin/propuesta/:id/revision', soloDocente, verificarCsrf, enrutar(as
   } finally {
     con.release();
   }
+  const r = await correo.notificar(decision, { p: await buscarPorId(id), comentario: comentario || null, base: urlBase(req) });
+  req.session.aviso = avisoCorreo(r);
   res.redirect('/admin/propuesta/' + id + '#historial');
+}));
+
+// Vuelve a enviar al equipo el correo del estado actual (por ejemplo, si el primero falló).
+app.post('/admin/propuesta/:id/reenviar-correo', soloDocente, verificarCsrf, enrutar(async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const p = await buscarPorId(id);
+  if (!p) return res.status(404).render('error', { mensaje: 'La propuesta no existe.' });
+  const tipo = p.estado === 'pendiente' ? (p.version > 1 ? 'reenvio' : 'envio') : p.estado;
+  const [ult] = await pool.execute(
+    'SELECT comentario, fecha FROM evento WHERE propuesta_id = ? AND tipo = ? ORDER BY fecha DESC, id DESC LIMIT 1', [id, tipo]);
+  const r = await correo.notificar(tipo, { p, comentario: ult[0] ? ult[0].comentario : null, fecha: ult[0] ? ult[0].fecha : new Date(), base: urlBase(req) });
+  req.session.aviso = avisoCorreo(r) || { tipo: 'info', texto: 'El aviso por correo para este estado está desactivado (CORREO_EVENTOS).' };
+  res.redirect('/admin/propuesta/' + id + '#correos');
 }));
 
 app.post('/admin/propuesta/:id/eliminar', soloDocente, verificarCsrf, enrutar(async (req, res) => {

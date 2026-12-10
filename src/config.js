@@ -23,4 +23,24 @@ module.exports = {
   docente: process.env.DOCENTE || 'Docente',
   secciones,
   fechaLimite,
+
+  // Correo a los equipos (Railway Free/Hobby no permite SMTP: se usa HTTPS con Google Apps Script, Resend o Brevo)
+  correo: {
+    proveedor: (process.env.CORREO_PROVEEDOR
+      || (process.env.CORREO_APPS_SCRIPT_URL ? 'appsscript'
+        : process.env.RESEND_API_KEY ? 'resend' : process.env.BREVO_API_KEY ? 'brevo' : '')).toLowerCase(),
+    appsScriptUrl: process.env.CORREO_APPS_SCRIPT_URL || '',
+    appsScriptToken: process.env.CORREO_APPS_SCRIPT_TOKEN || '',
+    resendKey: process.env.RESEND_API_KEY,
+    brevoKey: process.env.BREVO_API_KEY,
+    resendUrl: process.env.RESEND_API_URL || 'https://api.resend.com/emails',
+    brevoUrl: process.env.BREVO_API_URL || 'https://api.brevo.com/v3/smtp/email',
+    remitente: process.env.CORREO_REMITENTE || '',          // Ej: Propuestas EFT <propuestas@tudominio.cl> (con Apps Script basta el nombre)
+    responderA: process.env.CORREO_RESPONDER_A || '',        // Ej: tu correo de docente
+    eventos: (process.env.CORREO_EVENTOS || 'envio,reenvio,aprobada,observada,rechazada').split(',').map(s => s.trim()).filter(Boolean),
+    carpeta: process.env.CORREO_CARPETA || 'correos-de-prueba', // solo para CORREO_PROVEEDOR=archivo
+  },
+  // Dirección pública para los enlaces de los correos. En Railway se toma sola del dominio del servicio.
+  urlPublica: (process.env.URL_PUBLICA
+    || (process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : '')).replace(/\/+$/, ''),
 };

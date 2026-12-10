@@ -42,6 +42,21 @@ const ESQUEMA = [
      CONSTRAINT ck_evento_tipo CHECK (tipo IN ('envio', 'reenvio', 'aprobada', 'observada', 'rechazada')),
      INDEX idx_evento_propuesta (propuesta_id)
    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  // Registro de los correos enviados a los equipos (o del motivo por el que no se enviaron)
+  `CREATE TABLE IF NOT EXISTS notificacion (
+     id             INT           NOT NULL AUTO_INCREMENT,
+     propuesta_id   INT           NOT NULL,
+     tipo           VARCHAR(12)   NOT NULL,
+     destinatarios  VARCHAR(300)  NOT NULL,
+     asunto         VARCHAR(250)  NOT NULL,
+     resultado      VARCHAR(10)   NOT NULL,
+     detalle        VARCHAR(500)  NULL,
+     fecha          DATETIME      NOT NULL,
+     CONSTRAINT pk_notificacion PRIMARY KEY (id),
+     CONSTRAINT fk_notificacion_propuesta FOREIGN KEY (propuesta_id) REFERENCES propuesta (id) ON DELETE CASCADE,
+     CONSTRAINT ck_notificacion_resultado CHECK (resultado IN ('enviado', 'error', 'omitido')),
+     INDEX idx_notificacion_propuesta (propuesta_id)
+   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 ];
 
 async function inicializar() {

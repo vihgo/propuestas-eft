@@ -8,6 +8,9 @@
   <%- include('../partials/estado', { estado: p.estado }) %>
 </div>
 
+<% if (aviso) { %>
+  <div class="alerta alerta-<%= aviso.tipo %>" role="status"><%= aviso.texto %></div>
+<% } %>
 <% if (cruces.length) { %>
   <div class="alerta alerta-aviso">
     <strong>Atención:</strong> algún integrante de este equipo también aparece en
@@ -18,6 +21,7 @@
 <div class="dos-columnas">
   <div>
     <%- include('../partials/historial') %>
+    <%- include('../partials/correos', { notificaciones, p, csrf }) %>
     <%- include('../partials/respuestas', { d: p.datos }) %>
   </div>
   <aside>

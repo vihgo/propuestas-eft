@@ -413,3 +413,13 @@ body:has(.ampliado)::after { content: ""; position: fixed; inset: 0; background:
 
 /* Los anclajes (#historial, #sec-…) no deben quedar ocultos bajo la barra superior fija */
 [id] { scroll-margin-top: 80px; }
+
+/* Correos enviados al equipo (panel docente) */
+.lista-correos { list-style: none; padding: 0; margin: 0; }
+.lista-correos li { padding: 12px 0; border-top: 1px solid var(--md-outline-variant); font-size: 14px; line-height: 20px; }
+.lista-correos li:first-child { border-top: 0; padding-top: 0; }
+.lista-correos__cabecera { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lista-correos__detalle { margin-top: 4px; color: var(--md-error); overflow-wrap: anywhere; }
+.estado-chico { height: 24px; padding: 0 10px; font-size: 12px; }
+#correos .titulo-con-boton form { margin: 0; }
+@media (max-width: 600px) { #correos .titulo-con-boton { flex-direction: column; align-items: flex-start; } }

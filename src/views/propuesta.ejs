@@ -4,6 +4,7 @@
     <strong>Propuesta enviada.</strong> Guarda este código para consultar el estado y las observaciones:
     <div class="codigo-grande"><%= p.codigo %></div>
     <div class="tenue">Enlace directo: <a href="<%= enlace %>"><%= enlace %></a></div>
+    <% if (correoEnviado) { %><div class="tenue">También enviamos el código a los correos del equipo. Si no lo ven, revisen la carpeta de spam.</div><% } %>
   </div>
 <% } %>
 <div class="encabezado-propuesta">

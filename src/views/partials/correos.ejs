@@ -1,0 +1,33 @@
+<%
+  const RESULTADO = { enviado: ['Enviado', 'aprobada'], error: ['Error', 'rechazada'], omitido: ['No enviado', 'pendiente'] };
+  const TIPO = { envio: 'Propuesta recibida', reenvio: 'Corrección recibida', aprobada: 'Ticket de aprobación', observada: 'Observaciones', rechazada: 'Propuesta rechazada' };
+  const conf = correoActivo();
+%>
+<section class="tarjeta" id="correos">
+  <div class="titulo-con-boton">
+    <h2>Correos al equipo</h2>
+    <form method="post" action="/admin/propuesta/<%= p.id %>/reenviar-correo">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <button class="boton boton-claro boton-chico" type="submit" title="Envía de nuevo el correo que corresponde al estado actual">Reenviar correo del estado actual</button>
+    </form>
+  </div>
+  <% if (!conf) { %>
+    <div class="alerta alerta-info">El envío de correos no está configurado. Revisa las variables de correo en el README.</div>
+  <% } %>
+  <% if (!notificaciones.length) { %>
+    <p class="tenue">Todavía no hay correos registrados para esta propuesta.</p>
+  <% } else { %>
+    <ul class="lista-correos">
+      <% notificaciones.forEach(n => { const r = RESULTADO[n.resultado]; %>
+        <li>
+          <div class="lista-correos__cabecera">
+            <strong><%= TIPO[n.tipo] || n.tipo %></strong>
+            <span class="estado estado-<%= r[1] %> estado-chico"><%= r[0] %></span>
+          </div>
+          <div class="tenue"><%= fecha(n.fecha) %> · <%= n.destinatarios %></div>
+          <% if (n.resultado !== 'enviado' && n.detalle) { %><div class="lista-correos__detalle"><%= n.detalle %></div><% } %>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+</section>
