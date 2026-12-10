@@ -138,6 +138,7 @@ main { padding: 24px 24px 48px; }
 .tarjetas-portada .tarjeta ul { padding-left: 20px; color: var(--md-on-surface-variant); }
 .tarjetas-portada .tarjeta ul li { margin-bottom: 4px; }
 .tarjetas-portada .tarjeta > .boton { align-self: flex-start; margin-top: auto; }
+.botones-portada { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
 .numero-seccion {
   display: inline-grid; place-items: center; width: 32px; height: 32px; margin-right: 12px; vertical-align: 1px;
   border-radius: var(--md-shape-full); background: var(--md-primary-container); color: var(--md-on-primary-container);
@@ -423,3 +424,47 @@ body:has(.ampliado)::after { content: ""; position: fixed; inset: 0; background:
 .estado-chico { height: 24px; padding: 0 10px; font-size: 12px; }
 #correos .titulo-con-boton form { margin: 0; }
 @media (max-width: 600px) { #correos .titulo-con-boton { flex-direction: column; align-items: flex-start; } }
+
+/* Enlace «Ver ejemplo» junto al título de cada sección del formulario */
+.titulo-seccion { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.titulo-seccion h2 { margin: 0; }
+.enlace-guia { flex: none; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.1px; text-decoration: none; padding: 6px 12px; border-radius: var(--md-shape-full); }
+.enlace-guia:hover { background: rgba(0, 97, 164, 0.08); }
+
+/* Guía para completar la propuesta */
+.advertencia-guia strong { display: block; font-size: 16px; line-height: 24px; margin-bottom: 4px; }
+.advertencia-guia p { margin: 0; }
+.indice-guia ol { margin: 0; padding-left: 20px; columns: 2; column-gap: 32px; }
+.indice-guia li { margin-bottom: 6px; break-inside: avoid; }
+.pasos-guia { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.pasos-guia li { display: flex; gap: 12px; align-items: flex-start; background: var(--md-surface-container-low); border-radius: var(--md-shape-md); padding: 16px; }
+.pasos-guia h3 { margin: 4px 0 4px; }
+.pasos-guia p { margin: 0; font-size: 14px; line-height: 20px; color: var(--md-on-surface-variant); }
+.paso-numero { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: var(--md-shape-full); background: var(--md-primary); color: var(--md-on-primary); font-weight: 500; font-size: 14px; }
+.tabla-desplazable { overflow-x: auto; }
+.que-porque { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 16px; }
+.que-porque h3 { color: var(--md-primary); }
+.que-porque p { margin: 0; color: var(--md-on-surface-variant); }
+.pregunta-guia { border-top: 1px solid var(--md-outline-variant); padding-top: 20px; margin-top: 20px; }
+.pregunta-guia > h3 { margin-bottom: 12px; }
+.comparacion { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ejemplo { border-radius: var(--md-shape-md); padding: 14px 16px; }
+.ejemplo p { margin: 6px 0 0; font-size: 15px; line-height: 22px; }
+.ejemplo-malo { background: #fff3f1; border: 1px solid #ffdad6; }
+.ejemplo-bueno { background: #eefbef; border: 1px solid #b7f1b9; }
+.ejemplo-etiqueta { font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; }
+.ejemplo-malo .ejemplo-etiqueta { color: var(--md-error); }
+.ejemplo-bueno .ejemplo-etiqueta { color: var(--md-success); }
+.diferencia { margin: 12px 0 0; font-size: 14px; line-height: 20px; color: var(--md-on-surface-variant); }
+.diferencia strong { color: var(--md-on-surface); }
+.titulo-errores { margin-top: 24px; }
+.errores-guia { margin: 4px 0 0; padding-left: 20px; color: var(--md-on-surface-variant); font-size: 14px; line-height: 20px; }
+.errores-guia li { margin-bottom: 4px; }
+.seccion-guia .nota-interfaz { margin-top: 20px; }
+.titulo-ejemplo { font-size: 28px; line-height: 36px; margin: 32px 0 4px; }
+.acciones-guia { justify-content: center; margin-top: 24px; }
+@media (max-width: 900px) {
+  .pasos-guia { grid-template-columns: 1fr; }
+  .que-porque, .comparacion { grid-template-columns: 1fr; gap: 12px; }
+  .indice-guia ol { columns: 1; }
+}

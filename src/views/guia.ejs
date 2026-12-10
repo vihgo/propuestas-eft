@@ -1,0 +1,109 @@
+<%- include('partials/cabecera', { tituloPagina: 'Guía para completar la propuesta' }) %>
+<%
+  const g = guia;
+  const conSaltos = t => String(t).split('\n');
+%>
+<div class="encabezado-pagina">
+  <h1>Cómo completar tu propuesta</h1>
+  <p class="destacado"><%= g.introduccion %></p>
+</div>
+
+<div class="alerta alerta-error advertencia-guia" role="note">
+  <strong><%= g.advertencia.titulo %></strong>
+  <p><%= g.advertencia.texto %></p>
+</div>
+
+<nav class="tarjeta indice-guia" aria-label="Contenido de la guía">
+  <h2>Contenido</h2>
+  <ol>
+    <li><a href="#guia-pasos">Paso a paso</a></li>
+    <li><a href="#guia-estados">Estados de la propuesta</a></li>
+    <% g.secciones.forEach(s => { %>
+      <li><a href="#guia-<%= s.id %>"><%= s.numero ? s.numero + '. ' : '' %><%= s.titulo %></a></li>
+    <% }) %>
+    <li><a href="#guia-ejemplo">Propuesta completa de ejemplo</a></li>
+  </ol>
+</nav>
+
+<section class="tarjeta" id="guia-pasos">
+  <h2>Paso a paso</h2>
+  <ol class="pasos-guia">
+    <% g.pasos.forEach((p, i) => { %>
+      <li>
+        <span class="paso-numero"><%= i + 1 %></span>
+        <div><h3><%= p.titulo %></h3><p><%= p.texto %></p></div>
+      </li>
+    <% }) %>
+  </ol>
+</section>
+
+<section class="tarjeta" id="guia-estados">
+  <h2>Estados de la propuesta</h2>
+  <div class="tabla-desplazable">
+    <table class="tabla">
+      <thead><tr><th>Estado</th><th>Qué significa</th><th>Qué hacer</th></tr></thead>
+      <tbody>
+        <% g.estados.forEach(e => { %>
+          <tr><td><span class="estado estado-<%= e.clase %>"><%= e.estado %></span></td><td><%= e.significa %></td><td><%= e.queHacer %></td></tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<% g.secciones.forEach(s => { %>
+  <section class="tarjeta seccion-guia" id="guia-<%= s.id %>">
+    <h2><%= s.numero ? s.numero + '. ' : '' %><%= s.titulo %></h2>
+    <div class="que-porque">
+      <div><h3>Qué te pide</h3><p><%= s.queTePide %></p></div>
+      <div><h3>Por qué se pide</h3><p><%= s.porQue %></p></div>
+    </div>
+    <% if (s.nota) { %><div class="nota"><p><%= s.nota %></p></div><% } %>
+
+    <% s.preguntas.forEach(q => { %>
+      <div class="pregunta-guia">
+        <h3><%= q.pregunta %></h3>
+        <div class="comparacion">
+          <div class="ejemplo ejemplo-malo">
+            <span class="ejemplo-etiqueta">✗ Insuficiente</span>
+            <p><% conSaltos(q.insuficiente).forEach((l, i) => { %><%= l %><% if (i < conSaltos(q.insuficiente).length - 1) { %><br><% } %><% }) %></p>
+          </div>
+          <div class="ejemplo ejemplo-bueno">
+            <span class="ejemplo-etiqueta">✓ Adecuada</span>
+            <p><% conSaltos(q.adecuado).forEach((l, i) => { %><%= l %><% if (i < conSaltos(q.adecuado).length - 1) { %><br><% } %><% }) %></p>
+          </div>
+        </div>
+        <p class="diferencia"><strong>La diferencia:</strong> <%= q.diferencia %></p>
+      </div>
+    <% }) %>
+
+    <% if (s.interfaz) { %>
+      <div class="nota nota-interfaz"><strong><%= s.interfaz.titulo %></strong><p><%= s.interfaz.texto %></p></div>
+    <% } %>
+
+    <% if (s.errores.length) { %>
+      <h3 class="titulo-errores">Errores frecuentes</h3>
+      <ul class="errores-guia">
+        <% s.errores.forEach(e => { %><li><%= e %></li><% }) %>
+      </ul>
+    <% } %>
+  </section>
+<% }) %>
+
+<section id="guia-ejemplo">
+  <div class="encabezado-pagina">
+    <h2 class="titulo-ejemplo">Propuesta completa de ejemplo</h2>
+    <p class="tenue">Así se vería la propuesta de la Biblioteca Comunal en la plataforma, con el diagrama de clases que se dibuja a partir de las respuestas.</p>
+  </div>
+  <div class="alerta alerta-error advertencia-guia" role="note">
+    <strong><%= g.advertencia.titulo %></strong>
+    <p><%= g.advertencia.texto %></p>
+  </div>
+  <%- include('partials/respuestas', { d: g.ejemplo }) %>
+</section>
+
+<div class="acciones acciones-guia">
+  <a class="boton boton-claro" href="/rubrica">Qué se evaluará</a>
+  <a class="boton" href="/propuesta/nueva">Completar el formulario</a>
+</div>
+<%- include('partials/pie') %>

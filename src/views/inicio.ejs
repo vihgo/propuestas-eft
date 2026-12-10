@@ -2,7 +2,7 @@
 <section class="portada">
   <h1>Propuesta de proyecto</h1>
   <p class="destacado">Antes de comenzar el desarrollo del Examen Transversal, cada equipo debe enviar la definición de su proyecto para que el docente la apruebe. Un caso no aprobado no puede ser evaluado.</p>
-  <div class="alerta alerta-info"><strong>Antes de empezar:</strong> revisa <a href="/rubrica">qué se evaluará en el proyecto</a>. Te ayudará a elegir un caso que permita demostrar todos los indicadores.</div>
+  <div class="alerta alerta-info"><strong>Antes de empezar:</strong> lee la <a href="/guia">guía para completar la propuesta</a>, que explica cada pregunta con ejemplos, y revisa <a href="/rubrica">qué se evaluará en el proyecto</a>.</div>
   <div class="grilla-2 tarjetas-portada">
     <div class="tarjeta">
       <h2>Enviar una propuesta</h2>
@@ -15,7 +15,10 @@
       <% if (plazoCerrado) { %>
         <p class="aviso">El plazo para enviar propuestas nuevas terminó.</p>
       <% } else { %>
-        <a class="boton" href="/propuesta/nueva">Completar el formulario</a>
+        <div class="botones-portada">
+          <a class="boton" href="/propuesta/nueva">Completar el formulario</a>
+          <a class="boton boton-claro" href="/guia">Ver la guía con ejemplos</a>
+        </div>
         <% if (config.fechaLimite) { %><p class="tenue">Plazo: <%= fecha(config.fechaLimite) %></p><% } %>
       <% } %>
     </div>

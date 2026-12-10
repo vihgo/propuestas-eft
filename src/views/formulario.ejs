@@ -13,7 +13,7 @@
   <% if (propuesta) { %>
     <p class="tenue">Código <strong><%= propuesta.codigo %></strong> · al guardar, la propuesta vuelve a quedar en revisión.</p>
   <% } else { %>
-    <p class="tenue">Los campos marcados con * son obligatorios. Responde con tus palabras. Antes de empezar, revisa <a href="/rubrica" target="_blank">qué se evaluará en el proyecto</a>: te ayudará a definirlo.</p>
+    <p class="tenue">Los campos marcados con * son obligatorios. Responde con tus palabras. Si tienes dudas, la <a href="/guia" target="_blank">guía para completar la propuesta</a> explica cada pregunta con ejemplos, y en <a href="/rubrica" target="_blank">qué se evaluará</a> verás la rúbrica.</p>
   <% } %>
 </div>
 <% if (hayErrores) { %>
@@ -24,7 +24,7 @@
       data-obligatorios="<%= JSON.stringify(form.SECCIONES.flatMap(s => s.campos.filter(c => c.k && c.req && c.tipo !== 'tipos').map(c => c.k))) %>"
       data-min-tipos="<%= form.MIN_TIPOS %>" data-max-tipos="<%= form.MAX_TIPOS %>" data-integrantes="<%= form.INTEGRANTES %>" data-dominio-correo="<%= form.DOMINIO_CORREO %>">
   <section class="tarjeta">
-    <h2>Integrantes del equipo</h2>
+    <div class="titulo-seccion"><h2>Integrantes del equipo</h2><a class="enlace-guia" href="/guia#guia-integrantes" target="_blank" rel="noopener">Ver ejemplo</a></div>
     <% datos.integrantes.forEach((i, n) => { %>
       <fieldset class="grupo">
         <legend>Integrante <%= n + 1 %></legend>
@@ -39,7 +39,7 @@
   <% form.SECCIONES.forEach((s, n) => { %>
     <% if (s.id === 'modelo') { %><div class="bloque-modelo"><div class="columna-campos"><% } %>
     <section class="tarjeta" id="sec-<%= s.id %>">
-      <h2><%= n + 1 %>. <%= s.titulo %></h2>
+      <div class="titulo-seccion"><h2><%= n + 1 %>. <%= s.titulo %></h2><a class="enlace-guia" href="/guia#guia-<%= s.id %>" target="_blank" rel="noopener">Ver ejemplo</a></div>
       <% if (s.ayuda) { %><p class="descripcion-seccion"><%= s.ayuda %></p><% } %>
       <% if (s.nota) { %>
         <div class="nota"><strong><%= s.nota.titulo %></strong><p><%= s.nota.texto %></p></div>
@@ -85,7 +85,7 @@
   <% }) %>
 
   <section class="tarjeta condiciones <%= errores.acepta ? 'con-error' : '' %>" id="sec-condiciones">
-    <h2>Antes de enviar</h2>
+    <div class="titulo-seccion"><h2>Antes de enviar</h2><a class="enlace-guia" href="/guia#guia-enviar" target="_blank" rel="noopener">Ver guía</a></div>
     <p>Lo que envías es una <strong>propuesta</strong>: describe lo básico que el programa debe tener en su diseño. Sirve para que el docente verifique que el proyecto cumple lo mínimo y pueda orientar al equipo a tiempo.</p>
     <p><strong>La propuesta no determina el resultado final.</strong> Durante el desarrollo el proyecto puede crecer y ajustarse, y la nota del examen se obtiene con la rúbrica, al evaluar el programa entregado y la defensa.</p>
     <label class="aceptar">

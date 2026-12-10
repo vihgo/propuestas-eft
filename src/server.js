@@ -8,6 +8,7 @@ const config = require('./config');
 const { pool, inicializar, conDatos } = require('./db');
 const form = require('./formulario');
 const correo = require('./correo');
+const guia = require('./guia');
 
 if (!config.databaseUrl) {
   console.error('Falta la variable DATABASE_URL (mysql://usuario:clave@host:puerto/base).');
@@ -112,6 +113,7 @@ app.get('/', (req, res) => {
 });
 
 app.get('/rubrica', (req, res) => res.render('rubrica'));
+app.get('/guia', (req, res) => res.render('guia', { guia }));
 
 app.post('/consultar', enrutar(async (req, res) => {
   const p = await buscarPorCodigo(req.body.codigo);
@@ -166,7 +168,7 @@ app.get('/propuesta/:codigo', enrutar(async (req, res) => {
   const p = await buscarPorCodigo(req.params.codigo);
   if (!p) return res.status(404).render('error', { mensaje: 'No encontramos una propuesta con ese código.' });
   const eventos = await eventosDe(p.id);
-  res.render('propuesta', { p, eventos, nuevo: req.query.nuevo === '1', correoEnviado: req.query.correo === '1', editable: puedeEditar(p), enlace: `${req.protocol}://${req.get('host')}/propuesta/${p.codigo}` });
+  res.render('propuesta', { p, eventos, nuevo: req.query.nuevo === '1', correoEnviado: req.query.correo === '1', editable: puedeEditar(p), enlace: `${config.urlPublica || urlBase(req)}/propuesta/${p.codigo}` });
 }));
 
 app.get('/propuesta/:codigo/editar', enrutar(async (req, res) => {
