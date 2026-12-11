@@ -9,6 +9,7 @@ const { pool, inicializar, conDatos } = require('./db');
 const form = require('./formulario');
 const correo = require('./correo');
 const guia = require('./guia');
+const cambios = require('./cambios');
 
 if (!config.databaseUrl) {
   console.error('Falta la variable DATABASE_URL (mysql://usuario:clave@host:puerto/base).');
@@ -101,6 +102,31 @@ async function buscarPorCodigo(codigo) {
 async function buscarPorId(id) {
   const [rows] = await pool.execute('SELECT * FROM propuesta WHERE id = ?', [id]);
   return conDatos(rows[0]);
+}
+
+/**
+ * Si el equipo respondió a tu última observación o rechazo, devuelve ese comentario y los cambios
+ * entre la versión que revisaste y la versión actual. Si no hay nada pendiente de revisar, devuelve null.
+ */
+async function respuestaAObservacion(p) {
+  const [revisiones] = await pool.execute(
+    `SELECT tipo, comentario, version, fecha FROM evento
+     WHERE propuesta_id = ? AND tipo IN ('aprobada', 'observada', 'rechazada')
+     ORDER BY fecha DESC, id DESC LIMIT 1`, [p.id]);
+  const r = revisiones[0];
+  if (!r || r.tipo === 'aprobada' || p.version <= r.version) return null;
+  const [copias] = await pool.execute(
+    `SELECT datos FROM evento WHERE propuesta_id = ? AND tipo IN ('envio', 'reenvio') AND version = ?
+     ORDER BY id DESC LIMIT 1`, [p.id, r.version]);
+  if (!copias[0] || !copias[0].datos) return null;
+  const antes = typeof copias[0].datos === 'string' ? JSON.parse(copias[0].datos) : copias[0].datos;
+  const [envio] = await pool.execute(
+    `SELECT fecha FROM evento WHERE propuesta_id = ? AND tipo = 'reenvio' AND version = ? ORDER BY id DESC LIMIT 1`, [p.id, p.version]);
+  return {
+    decision: r.tipo, comentario: r.comentario, versionRevisada: r.version, fechaRevision: r.fecha,
+    versionActual: p.version, fechaRespuesta: envio[0] ? envio[0].fecha : p.actualizado,
+    ...cambios.compararVersiones(antes, p.datos),
+  };
 }
 
 async function eventosDe(id) {
@@ -277,9 +303,15 @@ app.get('/admin', soloDocente, enrutar(async (req, res) => {
   }
   const where = cond.length ? 'WHERE ' + cond.join(' AND ') : '';
   const [rows] = await pool.execute(
-    `SELECT id, codigo, seccion, nombre_proyecto, integrantes, estado, version, creado, actualizado
-     FROM propuesta ${where}
-     ORDER BY CASE estado WHEN 'pendiente' THEN 0 WHEN 'observada' THEN 1 WHEN 'rechazada' THEN 2 ELSE 3 END, actualizado DESC`, params);
+    `SELECT p.id, p.codigo, p.seccion, p.nombre_proyecto, p.integrantes, p.estado, p.version, p.creado, p.actualizado,
+            o.version AS version_observada
+     FROM propuesta p
+     LEFT JOIN (SELECT propuesta_id, MAX(version) AS version FROM evento
+                WHERE tipo IN ('observada', 'rechazada') GROUP BY propuesta_id) o ON o.propuesta_id = p.id
+     ${where}
+     ORDER BY CASE estado WHEN 'pendiente' THEN 0 WHEN 'observada' THEN 1 WHEN 'rechazada' THEN 2 ELSE 3 END,
+              (estado = 'pendiente' AND o.version IS NOT NULL AND p.version > o.version) DESC,
+              actualizado DESC`, params);
   const [conteo] = await pool.execute('SELECT estado, COUNT(*) AS n FROM propuesta GROUP BY estado');
   const totales = { total: 0, pendiente: 0, aprobada: 0, observada: 0, rechazada: 0 };
   conteo.forEach(c => { totales[c.estado] = Number(c.n); totales.total += Number(c.n); });
@@ -297,9 +329,10 @@ app.get('/admin/propuesta/:id', soloDocente, enrutar(async (req, res) => {
     `SELECT id, codigo, nombre_proyecto, estado FROM propuesta
      WHERE id <> ? AND (${correos.map(() => 'FIND_IN_SET(?, correos) > 0').join(' OR ')})`, [id, ...correos]);
   const notificaciones = await correo.notificacionesDe(id);
+  const respuesta = await respuestaAObservacion(p);
   const aviso = req.session.aviso || null;
   delete req.session.aviso;
-  res.render('admin/detalle', { p, eventos, cruces, notificaciones, aviso, csrf: req.session.csrf, error: null });
+  res.render('admin/detalle', { p, eventos, cruces, notificaciones, respuesta, aviso, csrf: req.session.csrf, error: null });
 }));
 
 app.post('/admin/propuesta/:id/revision', soloDocente, verificarCsrf, enrutar(async (req, res) => {
@@ -312,7 +345,8 @@ app.post('/admin/propuesta/:id/revision', soloDocente, verificarCsrf, enrutar(as
   if (decision !== 'aprobada' && !comentario) {
     const eventos = await eventosDe(id);
     const notificaciones = await correo.notificacionesDe(id);
-    return res.status(422).render('admin/detalle', { p, eventos, cruces: [], notificaciones, aviso: null, csrf: req.session.csrf, error: 'Para dejar observaciones o rechazar debes escribir un comentario para el equipo.' });
+    const respuesta = await respuestaAObservacion(p);
+    return res.status(422).render('admin/detalle', { p, eventos, cruces: [], notificaciones, respuesta, aviso: null, csrf: req.session.csrf, error: 'Para dejar observaciones o rechazar debes escribir un comentario para el equipo.' });
   }
   const con = await pool.getConnection();
   try {

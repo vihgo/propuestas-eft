@@ -1,0 +1,48 @@
+<%#
+  Resumen de la respuesta del equipo a la última observación o rechazo del docente:
+  el comentario que se le dejó y los cambios entre la versión revisada y la actual.
+%>
+<% const r = respuesta;
+   const TIPO = { modificado: 'Modificado', agregado: 'Agregado', eliminado: 'Eliminado' }; %>
+<section class="tarjeta respuesta-observacion" id="respuesta">
+  <div class="titulo-con-boton">
+    <h2>Respuesta a tus <%= r.decision === 'rechazada' ? 'comentarios de rechazo' : 'observaciones' %></h2>
+    <span class="estado estado-pendiente estado-chico">Por revisar</span>
+  </div>
+  <p class="tenue">
+    Revisaste la versión <%= r.versionRevisada %> (<%= fecha(r.fechaRevision) %>) y el equipo
+    envió la versión <%= r.versionActual %> (<%= fecha(r.fechaRespuesta) %>).
+  </p>
+
+  <div class="comentario-revision comentario-<%= r.decision %>">
+    <div class="etiqueta-mini"><%= r.decision === 'rechazada' ? 'Tu comentario al rechazar' : 'Tus observaciones' %></div>
+    <div class="pre"><%= r.comentario || '(sin comentario)' %></div>
+  </div>
+
+  <% if (r.sinCambios) { %>
+    <div class="alerta alerta-aviso">El equipo volvió a enviar la propuesta sin cambiar ninguna respuesta.</div>
+  <% } else { %>
+    <div class="resumen-cambios">
+      <strong><%= r.total %> <%= r.total === 1 ? 'cambio' : 'cambios' %></strong> desde la versión que revisaste
+      <span class="leyenda-cambios"><del>texto quitado</del> <ins>texto agregado</ins></span>
+    </div>
+    <% r.secciones.forEach(s => { %>
+      <h3 class="seccion-cambios"><%= s.titulo %></h3>
+      <% s.cambios.forEach(c => { %>
+        <div class="cambio cambio-<%= c.tipo %>">
+          <div class="cambio-cabecera"><span class="cambio-campo"><%= c.etiqueta %></span><span class="chip-cambio"><%= TIPO[c.tipo] %></span></div>
+          <% if (c.tipo === 'modificado') { %>
+            <div class="cambio-columnas">
+              <div><div class="etiqueta-mini">Antes</div><div class="pre"><% c.partes.antes.forEach(p => { %><% if (p.quitado) { %><del><%= p.texto %></del><% } else { %><%= p.texto %><% } %><% }) %></div></div>
+              <div><div class="etiqueta-mini">Ahora</div><div class="pre"><% c.partes.ahora.forEach(p => { %><% if (p.agregado) { %><ins><%= p.texto %></ins><% } else { %><%= p.texto %><% } %><% }) %></div></div>
+            </div>
+          <% } else if (c.tipo === 'agregado') { %>
+            <div class="pre"><ins><%= c.ahora %></ins></div>
+          <% } else { %>
+            <div class="pre"><del><%= c.antes %></del></div>
+          <% } %>
+        </div>
+      <% }) %>
+    <% }) %>
+  <% } %>
+</section>

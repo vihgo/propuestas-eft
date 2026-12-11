@@ -20,6 +20,7 @@
 
 <div class="dos-columnas">
   <div>
+    <% if (respuesta) { %><%- include('../partials/respuesta-observacion', { respuesta }) %><% } %>
     <%- include('../partials/historial') %>
     <%- include('../partials/correos', { notificaciones, p, csrf }) %>
     <%- include('../partials/respuestas', { d: p.datos }) %>

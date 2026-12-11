@@ -33,7 +33,12 @@
             <td><%= p.seccion %></td>
             <td><%= p.version %></td>
             <td><%= fecha(p.actualizado) %></td>
-            <td><%- include('../partials/estado', { estado: p.estado }) %></td>
+            <td>
+              <%- include('../partials/estado', { estado: p.estado }) %>
+              <% if (p.estado === 'pendiente' && p.version_observada && p.version > p.version_observada) { %>
+                <div class="marca-respuesta">Responde a tus observaciones</div>
+              <% } %>
+            </td>
           </tr>
         <% }) %>
       </tbody>
