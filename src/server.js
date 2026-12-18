@@ -25,7 +25,9 @@ app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 app.set('trust proxy', 1);   // Railway entrega las peticiones a través de un proxy HTTPS
 
-app.use(express.urlencoded({ extended: true, limit: '1mb' }));   // 1 MB: el pre-informe se importa pegado en un formulario
+// El pre-informe puede traer capturas de la interfaz: solo esa ruta acepta formularios grandes.
+app.use('/admin/evaluacion', express.urlencoded({ extended: true, limit: '12mb', parameterLimit: 5000 }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
 app.locals.version = Date.now().toString(36);   // cambia en cada despliegue: evita estilos y scripts en caché
 app.use((req, res, next) => {

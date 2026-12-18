@@ -188,6 +188,17 @@ module.exports = function rutasEvaluacion(app, { pool, buscarPorId, soloDocente,
     res.redirect(`/admin/evaluacion/${p.id}/encargo`);
   }));
 
+  // Imagen de una captura de la interfaz incluida en el pre-informe
+  app.get('/admin/evaluacion/:id/captura/:n', soloDocente, enrutar(async (req, res) => {
+    const x = await cargar(req, res);
+    if (!x) return;
+    const c = x.ev.preinforme && x.ev.preinforme.capturas && x.ev.preinforme.capturas[parseInt(req.params.n, 10)];
+    if (!c) return res.status(404).render('error', { mensaje: 'La captura no existe.' });
+    res.set('Content-Type', c.tipo);
+    res.set('Cache-Control', 'private, max-age=3600');
+    res.send(Buffer.from(c.datos, 'base64'));
+  }));
+
   // ------------------------------------------------------------------ defensa
   function vistaDefensa(res, req, { p, ev }, extra = {}) {
     res.render('admin/evaluacion-defensa', {

@@ -25,6 +25,18 @@
     </div>
     <% if (pre.condicion.detalle) { %><p class="tenue pre"><%= pre.condicion.detalle %></p><% } %>
     <% if (pre.resumen) { %><p class="pre"><%= pre.resumen %></p><% } %>
+    <% if (pre.alcance && (pre.alcance.realizado.length || pre.alcance.no_realizado.length)) { %>
+      <details class="alcance">
+        <summary>Alcance de la revisión: qué se probó y qué no</summary>
+        <div class="grilla-2">
+          <div><h3>Pruebas realizadas</h3><ul><% pre.alcance.realizado.forEach(x => { %><li><%= x %></li><% }) %></ul></div>
+          <div><h3>Lo que no se probó</h3><ul><% pre.alcance.no_realizado.forEach(x => { %><li><%= x %></li><% }) %></ul></div>
+        </div>
+        <p class="tenue leyenda-confianza">
+          <% Object.entries(E.CONFIANZAS).forEach(([k, c]) => { %><span><span class="chip-confianza confianza-<%= k %>"><%= c.texto %></span> <%= c.ayuda %></span><% }) %>
+        </p>
+      </details>
+    <% } %>
     <% if (pre.git && (pre.git.commits != null || pre.git.autores.length)) { %>
       <h3>Repositorio</h3>
       <p class="tenue"><%= pre.git.commits != null ? pre.git.commits + ' commits' : '' %><%= pre.git.ramas.length ? ' · ramas: ' + pre.git.ramas.join(', ') : '' %><%= pre.git.fusiones != null ? ' · ' + pre.git.fusiones + (pre.git.fusiones === 1 ? ' fusión' : ' fusiones') : '' %></p>
@@ -66,6 +78,35 @@
     <% } %>
   </details>
 </section>
+
+<% if (pre && pre.capturas && pre.capturas.length) { %>
+<section class="tarjeta capturas" id="capturas">
+  <div class="titulo-con-boton">
+    <h2>Capturas de la interfaz</h2>
+    <span class="chip-info"><%= pre.capturas.length %> imágenes</span>
+  </div>
+  <p class="tenue">Tomadas al ejecutar y usar la aplicación del equipo. Haz clic en una imagen para verla en tamaño completo.</p>
+  <div class="galeria">
+    <% pre.capturas.forEach((c, k) => { %>
+      <figure>
+        <a href="/admin/evaluacion/<%= p.id %>/captura/<%= k %>" target="_blank" rel="noopener" class="galeria-enlace" data-indice="<%= k %>">
+          <img src="/admin/evaluacion/<%= p.id %>/captura/<%= k %>" alt="<%= c.titulo %>" loading="lazy">
+        </a>
+        <figcaption><strong><%= k + 1 %>. <%= c.titulo %></strong><% if (c.descripcion) { %><span><%= c.descripcion %></span><% } %></figcaption>
+      </figure>
+    <% }) %>
+  </div>
+  <dialog class="visor" aria-label="Captura ampliada">
+    <img alt="">
+    <p class="visor-texto"></p>
+    <div class="visor-botones">
+      <button type="button" class="boton boton-tonal boton-chico" data-mover="-1">← Anterior</button>
+      <button type="button" class="boton boton-tonal boton-chico" data-mover="1">Siguiente →</button>
+      <button type="button" class="boton boton-chico" data-cerrar>Cerrar</button>
+    </div>
+  </dialog>
+</section>
+<% } %>
 
 <!-- ============================ evaluación del encargo ============================ -->
 <form method="post" action="/admin/evaluacion/<%= p.id %>/encargo" class="formulario form-evaluacion" id="form-encargo" novalidate>
@@ -110,9 +151,11 @@
                   <div class="sugerencia-titulo">
                     <% if (criterio) { %><strong>Requiere tu criterio.</strong> <% } %>
                     Pre-informe: <strong><%= E.formatoPct(s.nivel) %>% · <%= E.nivelDe(s.nivel).nombre %></strong>
+                    <% if (s.confianza) { %><span class="chip-confianza confianza-<%= s.confianza %>" title="<%= E.CONFIANZAS[s.confianza].ayuda %>"><%= E.CONFIANZAS[s.confianza].texto %></span><% } %>
                   </div>
                   <% if (criterio && s.motivo) { %><p class="pre"><%= s.motivo %></p><% } %>
                   <% if (s.evidencia) { %><p class="pre tenue"><%= s.evidencia %></p><% } %>
+                  <% if (s.verificacion) { %><p class="verificacion-ind"><strong>Cómo se verificó:</strong> <%= s.verificacion %></p><% } %>
                 </div>
               <% } %>
               <%- include('../partials/nivel-logro', { nombre: `ind[${i.codigo}]`, codigo: i.codigo, logro: v.logro, otro: v.otro, sugerido: s ? s.nivel : null, comentario: v.comentario, error: errores[i.codigo], etiquetaComentario: 'Comentario para el equipo' }) %>
@@ -140,6 +183,13 @@
           <div class="pendientes-criterio">
             <strong>Requieren tu criterio</strong>
             <ul><% re.criterio.forEach(c => { %><li><a href="#ie-<%= c %>">IE <%= c %> · <%= E.porCodigo[c].nombre %></a></li><% }) %></ul>
+          </div>
+        <% } %>
+        <% const atencion = re.atencion.filter(a => !re.criterio.includes(a.codigo)); %>
+        <% if (atencion.length) { %>
+          <div class="pendientes-atencion">
+            <strong>Revisa con más atención</strong>
+            <ul><% atencion.forEach(a => { %><li><a href="#ie-<%= a.codigo %>">IE <%= a.codigo %> · <%= E.porCodigo[a.codigo].nombre %></a> <span class="chip-confianza confianza-<%= a.confianza %>"><%= a.confianza %></span></li><% }) %></ul>
           </div>
         <% } %>
         <% if (Object.keys(errores).length) { %><div class="alerta alerta-error">Revisa los campos marcados en rojo.</div><% } %>

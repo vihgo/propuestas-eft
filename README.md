@@ -164,9 +164,13 @@ La pauta está en `src/pauta-eft.js` (generada desde el PDF oficial) y los cálc
   "repositorio": "https://github.com/...",
   "condicion": { "compila": true, "conecta_bd": true, "detalle": "Cómo se probó" },
   "resumen": "Texto breve", "fortalezas": ["..."], "mejoras": ["..."],
-  "indicadores": [ { "codigo": "1.1.1", "nivel": 80, "evidencia": "...", "requiere_docente": false, "motivo": "" } ],
+  "alcance": { "realizado": ["Pruebas hechas"], "no_realizado": ["Lo que no se probó"] },
+  "indicadores": [ { "codigo": "1.1.1", "nivel": 80, "evidencia": "...", "requiere_docente": false, "motivo": "",
+                     "confianza": "alta | media | baja", "verificacion": "Cómo se verificó el nivel sugerido" } ],
   "git": { "commits": 14, "ramas": ["main", "dev"], "fusiones": 1, "detalle": "...",
            "autores": [ { "nombre": "...", "correo": "...", "commits": 9, "primer": "2026-12-01", "ultimo": "2026-12-15" } ] },
   "preguntas": [ { "indicador": "1.4.1", "pregunta": "...", "respuesta_esperada": "..." } ]
 }
 ```
+
+La **confianza** indica qué tan segura es cada sugerencia: *alta* = verificada ejecutando el proyecto o con una medición objetiva (compilación, prueba CRUD, historial de Git, revisión automática); *media* = basada en la lectura del código sin probarla en la interfaz, o en un límite entre dos niveles de la pauta; *baja* = faltó información y el nivel es provisional. La pestaña Encargo lista los indicadores de confianza media o baja en «Revisa con más atención».

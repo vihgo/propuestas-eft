@@ -194,3 +194,31 @@
     });
   });
 })();
+
+// Visor de capturas de la interfaz
+(function () {
+  var visor = document.querySelector('.visor');
+  if (!visor || typeof visor.showModal !== 'function') return;
+  var enlaces = Array.prototype.slice.call(document.querySelectorAll('.galeria-enlace'));
+  var actual = 0;
+  function mostrar(k) {
+    actual = (k + enlaces.length) % enlaces.length;
+    var a = enlaces[actual];
+    visor.querySelector('img').src = a.href;
+    visor.querySelector('img').alt = a.querySelector('img').alt;
+    visor.querySelector('.visor-texto').textContent = a.parentNode.querySelector('figcaption').textContent.trim();
+    if (!visor.open) visor.showModal();
+  }
+  enlaces.forEach(function (a, k) {
+    a.addEventListener('click', function (e) { e.preventDefault(); mostrar(k); });
+  });
+  visor.addEventListener('click', function (e) {
+    if (e.target.hasAttribute('data-cerrar') || e.target === visor) visor.close();
+    var m = e.target.getAttribute('data-mover');
+    if (m) mostrar(actual + Number(m));
+  });
+  visor.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowRight') mostrar(actual + 1);
+    if (e.key === 'ArrowLeft') mostrar(actual - 1);
+  });
+})();

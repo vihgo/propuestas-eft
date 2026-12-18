@@ -83,6 +83,14 @@ function leerLogro(entrada = {}) {
 const esLibre = logro => logro != null && !VALORES_NIVEL.includes(logro);
 
 // ------------------------------------------------------------------ pre-informe
+const MAX_CAPTURAS = 15;
+const MAX_BYTES_CAPTURA = 600 * 1024;
+// Qué tan segura es la sugerencia del pre-informe para cada indicador.
+const CONFIANZAS = {
+  alta: { texto: 'Confianza alta', ayuda: 'Verificado ejecutando el proyecto o con una medición objetiva (compilación, prueba CRUD, historial de Git, revisión automática).' },
+  media: { texto: 'Confianza media', ayuda: 'Basado en la lectura del código, sin probarlo en la interfaz, o en un nivel que queda en el límite entre dos descripciones de la pauta.' },
+  baja: { texto: 'Confianza baja', ayuda: 'Faltó información para evaluar (por ejemplo, sin historial de Git): el nivel es provisional.' },
+};
 const texto = (v, max) => String(v == null ? '' : v).replace(/\r\n/g, '\n').trim().slice(0, max);
 const lista = (v, max, largo) => (Array.isArray(v) ? v : []).map(x => texto(x, largo)).filter(Boolean).slice(0, max);
 
@@ -123,6 +131,8 @@ function validarPreinforme(entrada, propuesta) {
       evidencia: texto(x.evidencia, 2000),
       requiere_docente: Boolean(x.requiere_docente),
       motivo: texto(x.motivo, 1000),
+      confianza: CONFIANZAS[x.confianza] ? x.confianza : '',
+      verificacion: texto(x.verificacion, 800),
     };
   });
   const faltan = ENCARGO.filter(i => !indicadores[i.codigo]).map(i => i.codigo);
@@ -135,6 +145,16 @@ function validarPreinforme(entrada, propuesta) {
   })).filter(x => x.pregunta && porCodigo[x.indicador] && porCodigo[x.indicador].grupo === 'defensa').slice(0, 40);
   INDICADORES_ASPECTO.forEach(c => {
     if (!preguntas.some(p => p.indicador === c)) avisos.push(`No hay preguntas propuestas para ${porCodigo[c].nombre}.`);
+  });
+
+  // Capturas de la interfaz (imágenes en base64 dentro del pre-informe)
+  const capturas = [];
+  (Array.isArray(j.capturas) ? j.capturas : []).slice(0, MAX_CAPTURAS).forEach((x, k) => {
+    const m = String((x && x.datos) || '').match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=\s]+)$/);
+    if (!m) { avisos.push(`La captura ${k + 1} no es una imagen válida y se omitió.`); return; }
+    const base64 = m[2].replace(/\s+/g, '');
+    if (base64.length * 0.75 > MAX_BYTES_CAPTURA) { avisos.push(`La captura ${k + 1} supera ${MAX_BYTES_CAPTURA / 1024} KB y se omitió.`); return; }
+    capturas.push({ titulo: texto(x.titulo, 120) || `Captura ${k + 1}`, descripcion: texto(x.descripcion, 600), tipo: m[1], datos: base64 });
   });
 
   const cond = j.condicion || {};
@@ -154,6 +174,10 @@ function validarPreinforme(entrada, propuesta) {
         detalle: texto(cond.detalle, 1500),
       },
       resumen: texto(j.resumen, 3000),
+      alcance: {
+        realizado: lista(j.alcance && j.alcance.realizado, 15, 400),
+        no_realizado: lista(j.alcance && j.alcance.no_realizado, 15, 400),
+      },
       fortalezas: lista(j.fortalezas, 10, 500),
       mejoras: lista(j.mejoras, 10, 500),
       indicadores,
@@ -168,6 +192,7 @@ function validarPreinforme(entrada, propuesta) {
         detalle: texto(git.detalle, 1500),
       },
       preguntas,
+      capturas,
       importado: new Date().toISOString(),
     },
   };
@@ -185,7 +210,7 @@ function vacioEstudiante() {
 function resumenEncargo(enc, pre) {
   const e = enc || vacioEncargo();
   if (e.condicion === 'no_cumple') {
-    return { puntos: 0, porcentaje: 0, evaluados: ENCARGO.length, pendientes: [], completo: true, noCumple: true, criterio: [] };
+    return { puntos: 0, porcentaje: 0, evaluados: ENCARGO.length, pendientes: [], completo: true, noCumple: true, criterio: [], atencion: [] };
   }
   let puntos = 0;
   const pendientes = [];
@@ -196,7 +221,10 @@ function resumenEncargo(enc, pre) {
   });
   const criterio = pre ? ENCARGO.filter(i => pre.indicadores[i.codigo] && pre.indicadores[i.codigo].requiere_docente
     && (e.indicadores[i.codigo] || {}).logro == null).map(i => i.codigo) : [];
+  const atencion = pre ? ENCARGO.filter(i => pre.indicadores[i.codigo] && ['media', 'baja'].includes(pre.indicadores[i.codigo].confianza))
+    .map(i => ({ codigo: i.codigo, confianza: pre.indicadores[i.codigo].confianza })) : [];
   return {
+    atencion,
     puntos, porcentaje: (puntos / PESO_ENCARGO) * 100,
     evaluados: ENCARGO.length - pendientes.length, pendientes, criterio,
     completo: !pendientes.length && e.condicion === 'cumple', sinCondicion: e.condicion == null, noCumple: false,
@@ -283,7 +311,7 @@ async function guardar(propuestaId, campos) {
 }
 
 module.exports = {
-  PAUTA, NIVELES, GRUPOS, ASPECTOS, INDICADORES_ASPECTO, TODOS, aspectoValido, indicadoresExpuestos, textoAspecto, ENCARGO, DEFENSA, PESO_ENCARGO, PESO_DEFENSA, EXIGENCIA, porCodigo,
+  CONFIANZAS, PAUTA, NIVELES, GRUPOS, ASPECTOS, INDICADORES_ASPECTO, TODOS, aspectoValido, indicadoresExpuestos, textoAspecto, ENCARGO, DEFENSA, PESO_ENCARGO, PESO_DEFENSA, EXIGENCIA, porCodigo,
   nota, formatoNota, formatoPct, nivelDe, descripcionNivel, leerLogro, esLibre,
   validarPreinforme, resumenEncargo, resumenDefensa, resultadoEstudiante, indicadoresConPregunta,
   vacioEncargo, vacioEstudiante, leer, leerVarias, guardar, correoDe,
