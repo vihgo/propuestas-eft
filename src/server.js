@@ -25,7 +25,7 @@ app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 app.set('trust proxy', 1);   // Railway entrega las peticiones a través de un proxy HTTPS
 
-app.use(express.urlencoded({ extended: true, limit: '200kb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));   // 1 MB: el pre-informe se importa pegado en un formulario
 app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
 app.locals.version = Date.now().toString(36);   // cambia en cada despliegue: evita estilos y scripts en caché
 app.use((req, res, next) => {
@@ -407,6 +407,9 @@ app.get('/admin/exportar.csv', soloDocente, enrutar(async (req, res) => {
   res.set('Content-Disposition', 'attachment; filename="propuestas_eft.csv"');
   res.send('﻿' + lineas.join('\r\n'));
 }));
+
+// Evaluación del Examen Transversal (encargo, defensa, nota y correo)
+require('./rutas-evaluacion')(app, { pool, buscarPorId, soloDocente, verificarCsrf, enrutar, config });
 
 // ===================================================================== ERRORES
 

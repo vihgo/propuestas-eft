@@ -1,0 +1,52 @@
+<%- include('../partials/cabecera', { tituloPagina: 'Evaluación', esAdmin: true, claseBody: 'admin' }) %>
+<div class="encabezado-propuesta">
+  <div>
+    <h1>Evaluación del Examen Transversal</h1>
+    <p class="tenue">Solo aparecen las propuestas aprobadas. Encargo grupal <%= E.PESO_ENCARGO %>% · defensa individual <%= E.PESO_DEFENSA %>% · escala 1,0 a 7,0 con <%= E.EXIGENCIA %>% de exigencia.</p>
+  </div>
+  <a class="boton boton-claro" href="/admin/evaluacion/notas.csv">Descargar notas (CSV)</a>
+</div>
+
+<div class="contadores">
+  <div class="contador"><span><%= resumen.total %></span>Proyectos aprobados</div>
+  <div class="contador"><span><%= resumen.preinforme %></span>Con pre-informe</div>
+  <div class="contador"><span><%= resumen.encargo %></span>Encargo evaluado</div>
+  <div class="contador"><span><%= resumen.defensa %></span>Defensa evaluada</div>
+  <div class="contador"><span><%= resumen.enviadas %></span>Notas enviadas</div>
+</div>
+
+<form method="get" action="/admin/evaluacion" class="filtros">
+  <%- include('../partials/campo', { nombre: 'seccion', etiqueta: 'Sección', tipo: 'select', valor: seccion, extra: 'campo-filtro', opciones: [{ valor: '', texto: 'Todas' }].concat(config.secciones.map(s => ({ valor: s, texto: s }))) }) %>
+  <button class="boton boton-tonal" type="submit">Filtrar</button>
+</form>
+
+<% if (!filas.length) { %>
+  <section class="tarjeta"><p>No hay propuestas aprobadas<%= seccion ? ' en esta sección' : '' %>.</p></section>
+<% } else { %>
+  <div class="tarjeta sin-relleno tabla-desplazable">
+    <table class="tabla tabla-lista tabla-evaluacion">
+      <thead><tr><th>Proyecto</th><th>Sección</th><th>Pre-informe</th><th>Encargo</th><th>Defensa</th><th>Notas</th><th>Correo</th></tr></thead>
+      <tbody>
+        <% filas.forEach(f => { const url = `/admin/evaluacion/${f.p.id}/encargo`; %>
+          <tr onclick="location.href='<%= url %>'">
+            <td><a href="<%= url %>"><strong><%= f.p.nombre_proyecto %></strong></a><div class="tenue"><%= f.p.codigo %> · <%= f.p.integrantes %></div></td>
+            <td><%= f.p.seccion %></td>
+            <td><% if (f.ev.preinforme) { %><span class="chip-ind chip-ind-listo">Importado</span><% } else { %><span class="chip-ind chip-ind-pendiente">Falta</span><% } %>
+              <% if (f.re.criterio.length) { %><div class="marca-criterio"><%= f.re.criterio.length %> por tu criterio</div><% } %></td>
+            <td><% if (f.re.noCumple) { %><span class="chip-ind chip-ind-criterio">No cumple</span>
+                <% } else if (f.re.completo) { %><span class="chip-ind chip-ind-listo"><%= E.formatoPct(f.re.porcentaje) %>%</span>
+                <% } else { %><span class="tenue"><%= f.re.evaluados %> de <%= E.ENCARGO.length %></span><% } %></td>
+            <td><span class="<%= f.defensas === f.estudiantes.length ? 'chip-ind chip-ind-listo' : 'tenue' %>"><%= f.defensas %> de <%= f.estudiantes.length %></span></td>
+            <td class="celda-notas">
+              <% f.estudiantes.forEach(s => { %>
+                <div><span class="tenue"><%= s.nombre.split(/\s+/)[0] %></span> <strong class="<%= s.r.completo ? (s.r.nota >= 4 ? 'nota-ok' : 'nota-mal') : '' %>"><%= s.r.completo ? E.formatoNota(s.r.nota) : '—' %></strong></div>
+              <% }) %>
+            </td>
+            <td><%= f.enviado ? fecha(f.enviado) : '—' %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+<% } %>
+<%- include('../partials/pie') %>

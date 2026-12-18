@@ -1,0 +1,22 @@
+<%
+  const pestanas = [
+    { id: 'encargo', texto: 'Encargo grupal', detalle: re.noCumple ? 'Nota mínima' : re.completo ? E.formatoPct(re.porcentaje) + '%' : `${re.evaluados} de ${E.ENCARGO.length}`, listo: re.completo || re.noCumple },
+    { id: 'defensa', texto: 'Defensa', detalle: (() => { const n = ev.estudiantes.filter(s => E.resumenDefensa(ev.defensa.estudiantes[s.correo]).completo).length; return `${n} de ${ev.estudiantes.length}`; })(), listo: ev.estudiantes.every(s => E.resumenDefensa(ev.defensa.estudiantes[s.correo]).completo) },
+    { id: 'nota', texto: 'Nota y correo', detalle: '', listo: false },
+  ];
+%>
+<p class="volver"><a class="boton boton-texto" href="/admin/evaluacion">← Volver a la evaluación</a></p>
+<div class="encabezado-propuesta">
+  <div>
+    <h1><%= p.nombre_proyecto %></h1>
+    <p class="tenue"><%= p.seccion %> · <%= p.integrantes %> · código <strong><%= p.codigo %></strong> · <a href="/admin/propuesta/<%= p.id %>">ver propuesta aprobada</a></p>
+  </div>
+</div>
+<nav class="pestanas" aria-label="Etapas de la evaluación">
+  <% pestanas.forEach(t => { %>
+    <a href="/admin/evaluacion/<%= p.id %>/<%= t.id %>" class="pestana<%= tab === t.id ? ' activa' : '' %><%= t.listo ? ' lista' : '' %>"<% if (tab === t.id) { %> aria-current="page"<% } %>>
+      <span><%= t.texto %></span><% if (t.detalle) { %><small><%= t.detalle %></small><% } %>
+    </a>
+  <% }) %>
+</nav>
+<%- include('../partials/aviso', { aviso }) %>

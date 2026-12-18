@@ -14,7 +14,13 @@
 <body class="<%= typeof claseBody !== 'undefined' ? claseBody : '' %>">
   <%
     const ruta = typeof rutaActual !== 'undefined' ? rutaActual : '';
-    const enlaces = [
+    const admin = typeof esAdmin !== 'undefined' && esAdmin;
+    const enlaces = admin ? [
+      { href: '/admin', texto: 'Propuestas', activo: ruta === '/admin' || ruta.startsWith('/admin/propuesta') },
+      { href: '/admin/evaluacion', texto: 'Evaluación', activo: ruta.startsWith('/admin/evaluacion') },
+      { href: '/guia', texto: 'Guía', activo: ruta === '/guia' },
+      { href: '/rubrica', texto: 'Rúbrica', activo: ruta === '/rubrica' },
+    ] : [
       { href: '/', texto: 'Inicio', activo: ruta === '/' || ruta === '/consultar' || ruta.startsWith('/propuesta') },
       { href: '/guia', texto: 'Guía', activo: ruta === '/guia' },
       { href: '/rubrica', texto: 'Rúbrica', activo: ruta === '/rubrica' },

@@ -1,0 +1,96 @@
+<%- include('../partials/cabecera', { tituloPagina: 'Nota · ' + p.nombre_proyecto, esAdmin: true, claseBody: 'admin evaluacion' }) %>
+<%- include('evaluacion-cabecera') %>
+<%
+  const todosCompletos = estudiantes.every(s => s.r.completo);
+  const RES = { enviado: ['Enviado', 'aprobada'], error: ['Error', 'rechazada'], omitido: ['No enviado', 'pendiente'] };
+%>
+<% if (!correoActivo.activo) { %>
+  <div class="alerta alerta-info">El envío de correos no está configurado (<%= correoActivo.motivo %>). Puedes revisar las notas y la vista previa, pero no enviarlas.</div>
+<% } %>
+
+<div class="tarjetas-nota">
+  <% estudiantes.forEach((s, n) => { const r = s.r; const est = ev.defensa.estudiantes[s.correo]; %>
+    <section class="tarjeta tarjeta-nota<%= r.completo ? '' : ' incompleta' %>">
+      <header class="estudiante-cabecera">
+        <div>
+          <h2><%= s.nombre %></h2>
+          <p class="tenue"><%= s.correo %></p>
+        </div>
+        <% if (r.completo) { %>
+          <div class="nota-final <%= r.nota >= 4 ? 'aprobado' : 'reprobado' %>"><small>Nota final</small><strong><%= E.formatoNota(r.nota) %></strong></div>
+        <% } else { %>
+          <span class="chip-ind chip-ind-pendiente">Evaluación incompleta</span>
+        <% } %>
+      </header>
+
+      <table class="tabla tabla-compacta tabla-nota">
+        <thead><tr><th>Parte</th><th>Logro</th><th>Puntos</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>Encargo grupal <span class="tenue">(<%= E.PESO_ENCARGO %>%)</span></td>
+            <td><%= r.encargo.noCumple ? 'No cumple la condición' : r.encargo.completo ? E.formatoPct(r.encargo.porcentaje) + '%' : 'Incompleto' %></td>
+            <td><%= E.formatoPct(r.encargo.puntos) %> / <%= E.PESO_ENCARGO %></td>
+          </tr>
+          <tr>
+            <td>Defensa individual <span class="tenue">(<%= E.PESO_DEFENSA %>%)</span><% if (!r.defensa.ausente && est.aspecto) { %><div class="tenue">Expuso <%= E.textoAspecto(est.aspecto) %></div><% } %></td>
+            <td><%= r.defensa.ausente ? 'No se presentó' : r.defensa.completo ? E.formatoPct(r.defensa.porcentaje) + '%' : 'Incompleta' %></td>
+            <td><%= E.formatoPct(r.defensa.puntos) %> / <%= E.PESO_DEFENSA %></td>
+          </tr>
+          <tr class="fila-total"><td>Logro total</td><td colspan="2"><%= E.formatoPct(r.total) %>%<%= r.encargo.noCumple ? ' · nota mínima por la condición de evaluación' : '' %></td></tr>
+        </tbody>
+      </table>
+
+      <% if (!r.completo) { %>
+        <div class="alerta alerta-aviso">
+          Falta completar:
+          <ul class="alerta-lista">
+            <% if (r.encargo.sinCondicion) { %><li><a href="/admin/evaluacion/<%= p.id %>/encargo#condicion">la condición de evaluación del encargo</a></li><% } %>
+            <% if (!r.encargo.noCumple && r.encargo.pendientes.length) { %><li><a href="/admin/evaluacion/<%= p.id %>/encargo"><%= r.encargo.pendientes.length %> indicadores del encargo</a></li><% } %>
+            <% r.defensa.faltan.forEach(f => { %><li><a href="/admin/evaluacion/<%= p.id %>/defensa#estudiante-<%= n %>"><%= f %></a></li><% }) %>
+          </ul>
+        </div>
+      <% } %>
+
+      <div class="acciones-nota">
+        <a class="boton boton-claro boton-chico" href="/admin/evaluacion/<%= p.id %>/nota/vista/<%= n %>" target="_blank" rel="noopener">Vista previa del correo</a>
+        <form method="post" action="/admin/evaluacion/<%= p.id %>/nota/enviar">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <input type="hidden" name="n" value="<%= n %>">
+          <button class="boton boton-tonal boton-chico" type="submit" <%= r.completo && correoActivo.activo ? '' : 'disabled' %>
+                  onclick="return confirm('¿Enviar la nota <%= r.completo ? E.formatoNota(r.nota) : '' %> a <%= s.correo %>?');">Enviar solo a <%= s.nombre.split(/\s+/)[0] %></button>
+        </form>
+      </div>
+    </section>
+  <% }) %>
+</div>
+
+<section class="tarjeta enviar-equipo">
+  <div class="titulo-con-boton">
+    <div>
+      <h2>Enviar las notas al equipo</h2>
+      <p class="tenue">Cada estudiante recibe un correo individual con su nota, el logro en el encargo y en la defensa, el nivel alcanzado en cada indicador con su descripción en la pauta y tus comentarios.</p>
+    </div>
+    <form method="post" action="/admin/evaluacion/<%= p.id %>/nota/enviar">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <input type="hidden" name="n" value="todos">
+      <button class="boton" type="submit" <%= todosCompletos && correoActivo.activo ? '' : 'disabled' %>
+              onclick="return confirm('¿Enviar la nota a los <%= estudiantes.length %> integrantes del equipo?');">Enviar a todo el equipo</button>
+    </form>
+  </div>
+  <% if (!todosCompletos) { %><p class="tenue">El envío se habilita cuando el encargo y la defensa de todos los integrantes están completos.</p><% } %>
+  <h3>Correos de notas enviados</h3>
+  <% if (!envios.length) { %>
+    <p class="tenue">Todavía no se han enviado notas de este equipo.</p>
+  <% } else { %>
+    <ul class="lista-correos">
+      <% envios.forEach(x => { const r = RES[x.resultado]; %>
+        <li>
+          <div class="lista-correos__cabecera"><strong><%= x.asunto %></strong><span class="estado estado-<%= r[1] %> estado-chico"><%= r[0] %></span></div>
+          <div class="tenue"><%= fecha(x.fecha) %> · <%= x.destinatarios %></div>
+          <% if (x.resultado !== 'enviado' && x.detalle) { %><div class="lista-correos__detalle"><%= x.detalle %></div><% } %>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+</section>
+<%- include('../partials/pie') %>

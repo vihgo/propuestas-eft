@@ -1,0 +1,8 @@
+<% if (locals.aviso) { %>
+  <div class="alerta alerta-<%= aviso.tipo %>" role="status">
+    <%= aviso.texto %>
+    <% if (aviso.detalles && aviso.detalles.length) { %>
+      <ul class="alerta-lista"><% aviso.detalles.forEach(d => { %><li><%= d %></li><% }) %></ul>
+    <% } %>
+  </div>
+<% } %>

@@ -26,6 +26,13 @@
     <%- include('../partials/respuestas', { d: p.datos }) %>
   </div>
   <aside>
+    <% if (p.estado === 'aprobada') { %>
+      <section class="tarjeta panel-lateral panel-evaluar">
+        <h2>Examen Transversal</h2>
+        <p class="tenue">La propuesta está aprobada. Cuando el equipo entregue el proyecto, evalúa el encargo y la defensa.</p>
+        <a class="boton boton-ancho" href="/admin/evaluacion/<%= p.id %>/encargo">Evaluar el proyecto</a>
+      </section>
+    <% } %>
     <section class="tarjeta panel-lateral">
       <h2>Revisión</h2>
       <% if (error) { %><div class="alerta alerta-error"><%= error %></div><% } %>

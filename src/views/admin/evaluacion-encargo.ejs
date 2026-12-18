@@ -1,0 +1,153 @@
+<%- include('../partials/cabecera', { tituloPagina: 'Encargo · ' + p.nombre_proyecto, esAdmin: true, claseBody: 'admin evaluacion' }) %>
+<%- include('evaluacion-cabecera') %>
+<%
+  const pre = ev.preinforme;
+  const enc = ev.encargo;
+  const si = v => v ? 'Sí' : 'No';
+%>
+
+<!-- ============================ pre-informe ============================ -->
+<section class="tarjeta preinforme" id="preinforme">
+  <div class="titulo-con-boton">
+    <h2>Pre-informe</h2>
+    <% if (pre) { %><span class="chip-info">Importado <%= fecha(pre.importado) %></span><% } %>
+  </div>
+  <% if (erroresPre) { %>
+    <div class="alerta alerta-error" role="alert">No se pudo importar el pre-informe.<ul class="alerta-lista"><% erroresPre.forEach(e => { %><li><%= e %></li><% }) %></ul></div>
+  <% } %>
+  <% if (!pre) { %>
+    <p class="tenue">Envíame en el chat el ZIP del proyecto (o la URL del repositorio) junto con el código <strong><%= p.codigo %></strong>. Lo compilo, lo pruebo, reviso el repositorio y te devuelvo un archivo <code>preinforme-<%= p.codigo %>.json</code> con un nivel sugerido para cada indicador, la evidencia, las preguntas para la defensa y los indicadores que necesitan tu criterio. Impórtalo aquí: los niveles sugeridos quedan como propuesta y tú decides la evaluación final.</p>
+  <% } else { %>
+    <div class="pre-condicion">
+      <span class="chip-condicion <%= pre.condicion.compila ? 'ok' : 'mal' %>"><%= pre.condicion.compila ? '✓' : '✕' %> Compila</span>
+      <span class="chip-condicion <%= pre.condicion.conecta_bd ? 'ok' : 'mal' %>"><%= pre.condicion.conecta_bd ? '✓' : '✕' %> Se conecta a la base de datos</span>
+      <% if (pre.repositorio) { %><a href="<%= pre.repositorio %>" target="_blank" rel="noopener">Repositorio</a><% } %>
+    </div>
+    <% if (pre.condicion.detalle) { %><p class="tenue pre"><%= pre.condicion.detalle %></p><% } %>
+    <% if (pre.resumen) { %><p class="pre"><%= pre.resumen %></p><% } %>
+    <% if (pre.git && (pre.git.commits != null || pre.git.autores.length)) { %>
+      <h3>Repositorio</h3>
+      <p class="tenue"><%= pre.git.commits != null ? pre.git.commits + ' commits' : '' %><%= pre.git.ramas.length ? ' · ramas: ' + pre.git.ramas.join(', ') : '' %><%= pre.git.fusiones != null ? ' · ' + pre.git.fusiones + (pre.git.fusiones === 1 ? ' fusión' : ' fusiones') : '' %></p>
+      <% if (pre.git.autores.length) { %>
+        <table class="tabla tabla-compacta">
+          <thead><tr><th>Autor</th><th>Commits</th><th>Período</th></tr></thead>
+          <tbody><% pre.git.autores.forEach(a => { %>
+            <tr><td><%= a.nombre %><div class="tenue"><%= a.correo %></div></td><td><%= a.commits %></td><td class="tenue"><%= a.primer %><%= a.ultimo && a.ultimo !== a.primer ? ' → ' + a.ultimo : '' %></td></tr>
+          <% }) %></tbody>
+        </table>
+      <% } %>
+      <% if (pre.git.detalle) { %><p class="tenue pre"><%= pre.git.detalle %></p><% } %>
+    <% } %>
+    <% if (pre.fortalezas.length || pre.mejoras.length) { %>
+      <div class="grilla-2 pre-listas">
+        <div><h3>Fortalezas</h3><ul><% pre.fortalezas.forEach(f => { %><li><%= f %></li><% }) %></ul></div>
+        <div><h3>Aspectos a mejorar</h3><ul><% pre.mejoras.forEach(f => { %><li><%= f %></li><% }) %></ul></div>
+      </div>
+    <% } %>
+  <% } %>
+  <details class="importar"<%= !pre || erroresPre ? ' open' : '' %>>
+    <summary><%= pre ? 'Reemplazar el pre-informe' : 'Importar el pre-informe' %></summary>
+    <form method="post" action="/admin/evaluacion/<%= p.id %>/preinforme" class="formulario form-importar">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <label class="archivo">
+        <span class="boton boton-tonal boton-chico">Elegir archivo .json</span>
+        <input type="file" accept=".json,application/json" data-destino="contenido-pre">
+        <span class="archivo-nombre tenue">o pega el contenido abajo</span>
+      </label>
+      <textarea id="contenido-pre" name="contenido" rows="4" class="area-codigo" placeholder='{"formato": "preinforme-eft", ...}' aria-label="Contenido del pre-informe"></textarea>
+      <p class="tenue">Al importar, los niveles sugeridos solo se aplican a los indicadores que aún no has evaluado. Los indicadores que requieren tu criterio quedan sin nivel hasta que tú lo elijas.</p>
+      <button class="boton" type="submit">Importar</button>
+    </form>
+    <% if (pre) { %>
+      <form method="post" action="/admin/evaluacion/<%= p.id %>/preinforme/quitar" class="quitar-pre" onsubmit="return confirm('¿Quitar el pre-informe? Los niveles ya asignados se mantienen.');">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button class="boton-enlace" type="submit">Quitar el pre-informe</button>
+      </form>
+    <% } %>
+  </details>
+</section>
+
+<!-- ============================ evaluación del encargo ============================ -->
+<form method="post" action="/admin/evaluacion/<%= p.id %>/encargo" class="formulario form-evaluacion" id="form-encargo" novalidate>
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <div class="dos-columnas">
+    <div>
+      <section class="tarjeta<%= errores.condicion ? ' con-error' : '' %>" id="condicion">
+        <h2>Condición de evaluación</h2>
+        <p class="tenue">Según la pauta, una aplicación que no compila o no se conecta a la base de datos no permite evidenciar los indicadores: el equipo obtiene la nota mínima.</p>
+        <% if (pre && (!pre.condicion.compila || !pre.condicion.conecta_bd)) { %>
+          <div class="alerta alerta-aviso">El pre-informe indica que la aplicación <strong><%= !pre.condicion.compila ? 'no compila' : 'no se conecta a la base de datos' %></strong>. Confírmalo antes de decidir: puede deberse a la configuración local de la prueba.</div>
+        <% } %>
+        <div class="opciones-decision">
+          <label class="decision decision-aprobada"><input type="radio" name="condicion" value="cumple" <%= enc.condicion === 'cumple' ? 'checked' : '' %>> Compila y se conecta a la base de datos: se evalúa con la pauta</label>
+          <label class="decision decision-rechazada"><input type="radio" name="condicion" value="no_cumple" <%= enc.condicion === 'no_cumple' ? 'checked' : '' %>> No cumple la condición: nota mínima (1,0) para todo el equipo</label>
+        </div>
+        <%- include('../partials/campo', { nombre: 'condicion_detalle', etiqueta: 'Detalle de la condición', tipo: 'textarea', filas: 2, max: 2000, valor: enc.condicion_detalle, error: errores.condicion, ayuda: 'Obligatorio si no cumple. El equipo lo leerá en el correo.' }) %>
+      </section>
+
+      <% E.GRUPOS.forEach(g => { %>
+        <section class="grupo-indicadores" id="<%= g.id.toLowerCase() %>">
+          <h2 class="titulo-grupo-ev"><%= g.titulo %> <span class="tenue"><%= E.ENCARGO.filter(i => i.grupo === g.id).reduce((s, i) => s + i.peso, 0) %>% de la nota</span></h2>
+          <% E.ENCARGO.filter(i => i.grupo === g.id).forEach(i => {
+               const v = enc.indicadores[i.codigo] || {};
+               const s = pre && pre.indicadores[i.codigo];
+               const criterio = s && s.requiere_docente;
+               const estado = v.logro == null ? (criterio ? ['criterio', 'Requiere tu criterio'] : ['pendiente', 'Sin evaluar'])
+                 : criterio ? ['listo', 'Evaluado con tu criterio']
+                 : s && v.logro === s.nivel ? ['sugerido', 'Según el pre-informe'] : ['listo', 'Ajustado por ti'];
+          %>
+            <article class="tarjeta indicador estado-ind-<%= estado[0] %><%= errores[i.codigo] ? ' con-error' : '' %>" id="ie-<%= i.codigo %>">
+              <header class="indicador-cabecera">
+                <div>
+                  <span class="indicador-codigo">IE <%= i.codigo %> · <%= i.peso %>%</span>
+                  <h3><%= i.nombre %></h3>
+                </div>
+                <span class="chip-ind chip-ind-<%= estado[0] %>"><%= estado[1] %></span>
+              </header>
+              <details class="indicador-pauta"><summary>Qué pide la pauta</summary><p><%= i.descripcion %></p></details>
+              <% if (s) { %>
+                <div class="sugerencia<%= criterio ? ' sugerencia-criterio' : '' %>">
+                  <div class="sugerencia-titulo">
+                    <% if (criterio) { %><strong>Requiere tu criterio.</strong> <% } %>
+                    Pre-informe: <strong><%= E.formatoPct(s.nivel) %>% · <%= E.nivelDe(s.nivel).nombre %></strong>
+                  </div>
+                  <% if (criterio && s.motivo) { %><p class="pre"><%= s.motivo %></p><% } %>
+                  <% if (s.evidencia) { %><p class="pre tenue"><%= s.evidencia %></p><% } %>
+                </div>
+              <% } %>
+              <%- include('../partials/nivel-logro', { nombre: `ind[${i.codigo}]`, codigo: i.codigo, logro: v.logro, otro: v.otro, sugerido: s ? s.nivel : null, comentario: v.comentario, error: errores[i.codigo], etiquetaComentario: 'Comentario para el equipo' }) %>
+            </article>
+          <% }) %>
+        </section>
+      <% }) %>
+
+      <section class="tarjeta" id="retroalimentacion">
+        <h2>Retroalimentación al equipo</h2>
+        <p class="tenue">Aparece en el correo de cada estudiante, sobre el detalle de los indicadores del encargo.<%= pre ? ' Se completó con las fortalezas y mejoras del pre-informe: revísala y ajústala a tu criterio.' : '' %></p>
+        <%- include('../partials/campo', { nombre: 'comentario_general', etiqueta: 'Comentario general del encargo', tipo: 'textarea', filas: 8, max: 4000, valor: enc.comentario_general }) %>
+      </section>
+    </div>
+
+    <aside>
+      <section class="tarjeta panel-lateral resumen-ev" data-total="<%= E.PESO_ENCARGO %>">
+        <h2>Encargo grupal</h2>
+        <div class="cifra-grande"><span data-salida="porcentaje"><%= re.noCumple ? '—' : E.formatoPct(re.porcentaje) %></span><small>% de logro</small></div>
+        <p class="tenue"><span data-salida="puntos"><%= E.formatoPct(re.puntos) %></span> de <%= E.PESO_ENCARGO %> puntos de la nota final ·
+          <span data-salida="evaluados"><%= re.noCumple ? E.ENCARGO.length : re.evaluados %></span> de <%= E.ENCARGO.length %> indicadores evaluados</p>
+        <div class="barra-progreso" aria-hidden="true"><span data-salida="barra" style="width: <%= Math.round((re.noCumple ? E.ENCARGO.length : re.evaluados) / E.ENCARGO.length * 100) %>%"></span></div>
+        <p class="aviso-no-cumple"<%= enc.condicion === 'no_cumple' ? '' : ' hidden' %>>No cumple la condición de evaluación: la nota final del equipo será 1,0.</p>
+        <% if (re.criterio.length) { %>
+          <div class="pendientes-criterio">
+            <strong>Requieren tu criterio</strong>
+            <ul><% re.criterio.forEach(c => { %><li><a href="#ie-<%= c %>">IE <%= c %> · <%= E.porCodigo[c].nombre %></a></li><% }) %></ul>
+          </div>
+        <% } %>
+        <% if (Object.keys(errores).length) { %><div class="alerta alerta-error">Revisa los campos marcados en rojo.</div><% } %>
+        <button class="boton boton-ancho" type="submit">Guardar el encargo</button>
+        <p class="tenue nota-guardar">Puedes guardar a medias y continuar después.</p>
+      </section>
+    </aside>
+  </div>
+</form>
+<script src="/evaluacion.js?v=<%= version %>"></script>
+<%- include('../partials/pie') %>

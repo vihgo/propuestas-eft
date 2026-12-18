@@ -57,6 +57,16 @@ const ESQUEMA = [
      CONSTRAINT ck_notificacion_resultado CHECK (resultado IN ('enviado', 'error', 'omitido')),
      INDEX idx_notificacion_propuesta (propuesta_id)
    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  // Evaluación del Examen Transversal: pre-informe importado, encargo grupal y defensa de cada estudiante (JSON)
+  `CREATE TABLE IF NOT EXISTS evaluacion (
+     propuesta_id  INT       NOT NULL,
+     preinforme    LONGTEXT  NULL,
+     encargo       LONGTEXT  NULL,
+     defensa       LONGTEXT  NULL,
+     actualizado   DATETIME  NOT NULL,
+     CONSTRAINT pk_evaluacion PRIMARY KEY (propuesta_id),
+     CONSTRAINT fk_evaluacion_propuesta FOREIGN KEY (propuesta_id) REFERENCES propuesta (id) ON DELETE CASCADE
+   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 ];
 
 async function inicializar() {

@@ -157,6 +157,15 @@ async function notificar(tipo, { p, comentario = null, base = '', fecha = new Da
     return { resultado: 'error', detalle: e.message, para };
   }
 
+  const r = await enviar({ propuestaId: p.id, codigo: p.codigo, tipo, para, asunto: correo.asunto, html: correo.html, texto: correo.texto });
+  return r;
+}
+
+/**
+ * Envía un correo ya armado con el proveedor configurado y lo anota en la tabla notificacion. Nunca lanza errores.
+ * @returns {Promise<{resultado: 'enviado'|'error'|'omitido', detalle: string, para: string[]}>}
+ */
+async function enviar({ propuestaId, codigo, tipo, para, asunto, html, texto }) {
   const estado = estadoConfiguracion();
   let resultado, detalle;
   if (!estado.activo) {
@@ -164,23 +173,23 @@ async function notificar(tipo, { p, comentario = null, base = '', fecha = new Da
     detalle = estado.motivo;
   } else if (!para.length) {
     resultado = 'omitido';
-    detalle = 'La propuesta no tiene correos registrados.';
+    detalle = 'No hay correos de destino registrados.';
   } else {
     try {
-      const datos = { para, asunto: correo.asunto, html: correo.html, texto: correo.texto };
+      const datos = { para, asunto, html, texto };
       detalle = estado.proveedor === 'appsscript' ? await enviarAppsScript(datos)
         : estado.proveedor === 'resend' ? await enviarResend(datos)
         : estado.proveedor === 'brevo' ? await enviarBrevo(datos)
-        : await guardarArchivo(datos, { codigo: p.codigo, tipo });
+        : await guardarArchivo(datos, { codigo, tipo });
       resultado = 'enviado';
     } catch (e) {
       resultado = 'error';
       detalle = e.name === 'TimeoutError' ? 'El proveedor de correo no respondió a tiempo.'
         : e.message === 'fetch failed' ? 'No fue posible conectarse con el proveedor de correo.' : e.message;
-      console.error(`Correo "${tipo}" de la propuesta ${p.codigo} no enviado:`, detalle);
+      console.error(`Correo "${tipo}" de la propuesta ${codigo} no enviado:`, detalle);
     }
   }
-  await registrar(p.id, tipo, para, correo.asunto, resultado, detalle);
+  await registrar(propuestaId, tipo, para, asunto, resultado, detalle);
   return { resultado, detalle, para };
 }
 
@@ -191,4 +200,4 @@ async function notificacionesDe(propuestaId) {
   return rows;
 }
 
-module.exports = { notificar, notificacionesDe, estadoConfiguracion, partirRemitente };
+module.exports = { notificar, enviar, notificacionesDe, estadoConfiguracion, partirRemitente };

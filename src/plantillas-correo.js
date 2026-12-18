@@ -215,4 +215,135 @@ function armarCorreo(tipo, { p, comentario, enlace, fecha }) {
   return { asunto, html, texto: lineasTexto.join('\n') };
 }
 
-module.exports = { armarCorreo };
+// ------------------------------------------------------------------ nota del Examen Transversal
+/**
+ * Correo individual con la nota final y la retroalimentación por indicador.
+ * @param {object} o { p, estudiante: {nombre, correo}, ev (evaluación), r (resultado del estudiante), E (módulo evaluacion) }
+ */
+function correoNota({ p, estudiante, ev, r, E }) {
+  const enc = ev.encargo;
+  const est = ev.defensa.estudiantes[estudiante.correo];
+  const nombre = String(estudiante.nombre || '').split(/\s+/)[0];
+  const notaTxt = E.formatoNota(r.nota);
+  const aprobado = r.nota >= 4;
+  const asunto = `Resultado Examen Transversal · ${p.nombre_proyecto} · nota ${notaTxt}`;
+  const lineas = [];
+
+  const filaResumen = (titulo, pct, puntos, max) => `
+    <tr>
+      <td style="padding:10px 0;border-top:1px solid ${C.borde};font-size:14px;line-height:20px;color:${C.texto};">${esc(titulo)}</td>
+      <td style="padding:10px 0;border-top:1px solid ${C.borde};font-size:14px;line-height:20px;color:${C.texto};text-align:right;white-space:nowrap;"><strong>${esc(E.formatoPct(pct))}%</strong> de logro</td>
+      <td style="padding:10px 0 10px 12px;border-top:1px solid ${C.borde};font-size:13px;line-height:20px;color:${C.tenue};text-align:right;white-space:nowrap;">${esc(E.formatoPct(puntos))} de ${max} pts</td>
+    </tr>`;
+
+  const chipNivel = logro => {
+    const colores = logro >= 80 ? [C.exitoSuave, C.exito] : logro >= 60 ? [C.infoSuave, C.info] : logro >= 30 ? [C.avisoSuave, C.aviso] : [C.errorSuave, C.error];
+    return `<span style="display:inline-block;background:${colores[0]};color:${colores[1]};border-radius:6px;padding:2px 8px;font-size:12px;line-height:18px;font-weight:700;white-space:nowrap;">${esc(E.formatoPct(logro))}%</span>`;
+  };
+
+  const filaIndicador = (ind, logro, extra, comentario) => `
+    <tr><td style="padding:12px 0;border-top:1px solid ${C.borde};">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td style="font-size:14px;line-height:20px;color:${C.texto};font-weight:600;">${esc(ind.nombre)}
+          <span style="font-weight:400;color:${C.tenue};font-size:12px;"> · IE ${esc(ind.codigo)} · ${ind.peso}%</span></td>
+        <td style="text-align:right;vertical-align:top;padding-left:8px;">${chipNivel(logro)}</td>
+      </tr></table>
+      <div style="font-size:12px;line-height:16px;color:${C.tenue};margin-top:4px;font-weight:700;">${esc(E.nivelDe(logro).nombre)}${E.esLibre(logro) ? ' (ajuste del docente)' : ''}</div>
+      ${extra ? `<div style="font-size:13px;line-height:19px;color:${C.texto};margin-top:4px;">${extra}</div>` : ''}
+      <div style="font-size:13px;line-height:19px;color:${C.tenue};margin-top:4px;">${esc(E.descripcionNivel(ind.codigo, logro))}</div>
+      ${comentario ? `<div style="font-size:13px;line-height:19px;color:${C.texto};margin-top:6px;background:${C.fondo};border-left:3px solid ${C.primario};border-radius:6px;padding:8px 10px;"><strong>Comentario del docente:</strong> ${conSaltos(comentario)}</div>` : ''}
+    </td></tr>`;
+
+  const seccion = (titulo, contenido) => `
+    <tr><td style="background:${C.tarjeta};border:1px solid ${C.borde};border-radius:16px;padding:24px 24px 12px;">
+      <h2 style="margin:0 0 6px;font-size:18px;line-height:24px;font-weight:600;color:${C.texto};font-family:${FUENTE};">${titulo}</h2>
+      ${contenido}
+    </td></tr>
+    <tr><td style="height:14px;line-height:14px;font-size:0;">&nbsp;</td></tr>`;
+
+  // ---- tarjeta principal
+  let cuerpo = `
+    <tr><td style="background:${C.tarjeta};border:1px solid ${C.borde};border-radius:16px;padding:28px;">
+      ${chip('Examen Transversal', C.amarilloSuave, C.aviso)}
+      <h1 style="margin:16px 0 8px;font-size:24px;line-height:30px;font-weight:600;color:${C.texto};font-family:${FUENTE};">Hola ${esc(nombre)}, este es tu resultado</h1>
+      <p style="margin:0 0 18px;font-size:15px;line-height:22px;color:${C.tenue};">Proyecto <strong style="color:${C.texto};">${esc(p.nombre_proyecto)}</strong> · sección ${esc(p.seccion)} · código ${esc(p.codigo)}.</p>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px;"><tr>
+        <td style="background:${aprobado ? C.exitoSuave : C.errorSuave};border-radius:14px;padding:14px 22px;text-align:center;">
+          <div style="font-size:12px;line-height:16px;font-weight:700;letter-spacing:0.5px;color:${aprobado ? C.exito : C.error};text-transform:uppercase;">Nota final</div>
+          <div style="font-size:40px;line-height:46px;font-weight:700;color:${aprobado ? C.exito : C.error};">${esc(notaTxt)}</div>
+        </td>
+        <td style="padding-left:18px;font-size:14px;line-height:21px;color:${C.tenue};">Logro total: <strong style="color:${C.texto};">${esc(E.formatoPct(r.total))}%</strong><br>Escala de 1,0 a 7,0 con ${E.EXIGENCIA}% de exigencia: un ${E.EXIGENCIA}% de logro equivale a un 4,0.</td>
+      </tr></table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        ${filaResumen(`Encargo grupal (${E.PESO_ENCARGO}% de la nota)`, r.encargo.porcentaje, r.encargo.puntos, E.PESO_ENCARGO)}
+        ${filaResumen(`Defensa individual (${E.PESO_DEFENSA}% de la nota)`, r.defensa.porcentaje, r.defensa.puntos, E.PESO_DEFENSA)}
+      </table>
+      <p style="margin:14px 0 0;font-size:13px;line-height:19px;color:${C.tenue};">Cada indicador de la pauta tiene una ponderación. El porcentaje de logro que obtuviste en cada uno se multiplica por su ponderación, y la suma da tu logro total. Abajo verás el nivel alcanzado en cada indicador y qué significa ese nivel según la pauta.</p>
+    </td></tr>
+    <tr><td style="height:14px;line-height:14px;font-size:0;">&nbsp;</td></tr>`;
+  lineas.push(`RESULTADO EXAMEN TRANSVERSAL`, '', `Proyecto: ${p.nombre_proyecto} (${p.codigo}) · sección ${p.seccion}`, `Nota final: ${notaTxt}`,
+    `Logro total: ${E.formatoPct(r.total)}% (escala 1,0 a 7,0 con ${E.EXIGENCIA}% de exigencia)`,
+    `Encargo grupal: ${E.formatoPct(r.encargo.porcentaje)}% de logro (${E.formatoPct(r.encargo.puntos)} de ${E.PESO_ENCARGO} pts)`,
+    `Defensa individual: ${E.formatoPct(r.defensa.porcentaje)}% de logro (${E.formatoPct(r.defensa.puntos)} de ${E.PESO_DEFENSA} pts)`);
+
+  // ---- encargo
+  if (r.encargo.noCumple) {
+    cuerpo += seccion('Encargo grupal', `
+      <p style="margin:0 0 12px;font-size:14px;line-height:21px;color:${C.texto};">La aplicación no cumplió la condición de evaluación de la pauta: debe compilar y conectarse a la base de datos para evidenciar los indicadores. Según la pauta, en ese caso la evaluación no puede realizarse y corresponde la nota mínima.</p>
+      ${enc.condicion_detalle ? `<p style="margin:0 0 12px;font-size:14px;line-height:21px;color:${C.tenue};">${conSaltos(enc.condicion_detalle)}</p>` : ''}`);
+    lineas.push('', 'ENCARGO GRUPAL', 'La aplicación no cumplió la condición de evaluación (compilar y conectarse a la base de datos). Corresponde la nota mínima.');
+    if (enc.condicion_detalle) lineas.push(enc.condicion_detalle);
+  } else {
+    let filas = '';
+    lineas.push('', 'ENCARGO GRUPAL');
+    E.GRUPOS.forEach(g => {
+      filas += `<tr><td style="padding:14px 0 2px;font-size:12px;line-height:16px;font-weight:700;letter-spacing:0.5px;color:${C.primario};text-transform:uppercase;">${esc(g.titulo)}</td></tr>`;
+      E.ENCARGO.filter(i => i.grupo === g.id).forEach(i => {
+        const x = enc.indicadores[i.codigo] || {};
+        filas += filaIndicador(i, x.logro, '', x.comentario);
+        lineas.push(`- ${i.nombre} (IE ${i.codigo}, ${i.peso}%): ${E.formatoPct(x.logro)}% · ${E.nivelDe(x.logro).nombre}${x.comentario ? ' · ' + x.comentario : ''}`);
+      });
+    });
+    cuerpo += seccion(`Encargo grupal · ${esc(E.formatoPct(r.encargo.porcentaje))}% de logro`, `
+      <p style="margin:0;font-size:13px;line-height:19px;color:${C.tenue};">Evaluación del programa, la base de datos y el repositorio. Es la misma para todo el equipo.</p>
+      ${enc.comentario_general ? `<div style="margin:14px 0 4px;background:${C.fondo};border-left:4px solid ${C.primario};border-radius:8px;padding:12px 14px;"><div style="font-size:12px;line-height:16px;font-weight:700;letter-spacing:0.5px;color:${C.tenue};text-transform:uppercase;">Retroalimentación del docente al equipo</div><div style="font-size:14px;line-height:21px;margin-top:6px;color:${C.texto};">${conSaltos(enc.comentario_general)}</div></div>` : ''}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${filas}</table>`);
+    if (enc.comentario_general) lineas.push('', 'Retroalimentación al equipo:', enc.comentario_general);
+  }
+
+  // ---- defensa
+  lineas.push('', 'DEFENSA INDIVIDUAL');
+  if (r.defensa.ausente) {
+    cuerpo += seccion('Defensa individual', `<p style="margin:0 0 12px;font-size:14px;line-height:21px;color:${C.texto};">No te presentaste a la defensa, por lo que los indicadores individuales quedan como no logrados.</p>`);
+    lineas.push('No se presentó a la defensa: los indicadores individuales quedan como no logrados.');
+  } else {
+    const todos = est.aspecto === E.TODOS;
+    const expuestos = E.indicadoresExpuestos(est.aspecto);
+    const conPregunta = E.INDICADORES_ASPECTO.filter(c => est.preguntas[c] && !(!todos && expuestos.includes(c)));
+    let filas = '';
+    E.DEFENSA.forEach(i => {
+      const x = est.indicadores[i.codigo] || {};
+      let extra = '';
+      if (conPregunta.includes(i.codigo) && est.preguntas[i.codigo]) extra = `<em>Pregunta:</em> «${esc(est.preguntas[i.codigo].texto)}»`;
+      else if (expuestos.includes(i.codigo)) extra = todos ? '<em>Evaluado en tu exposición.</em>' : '<em>Evaluado en tu exposición del aspecto sorteado.</em>';
+      filas += filaIndicador(i, x.logro, extra, x.comentario);
+      lineas.push(`- ${i.nombre} (IE ${i.codigo}, ${i.peso}%): ${E.formatoPct(x.logro)}% · ${E.nivelDe(x.logro).nombre}`
+        + (conPregunta.includes(i.codigo) && est.preguntas[i.codigo] ? ` · Pregunta: ${est.preguntas[i.codigo].texto}` : '')
+        + (x.comentario ? ` · ${x.comentario}` : ''));
+    });
+    cuerpo += seccion(`Defensa individual · ${esc(E.formatoPct(r.defensa.porcentaje))}% de logro`, `
+      <p style="margin:0;font-size:13px;line-height:19px;color:${C.tenue};">${todos ? `Expusiste los tres aspectos del proyecto (<strong style="color:${C.texto};">EA1, EA2 y EA3</strong>) y cada uno se evaluó en tu exposición.`
+        : `Aspecto que te tocó exponer: <strong style="color:${C.texto};">${esc(E.textoAspecto(est.aspecto) || '—')}</strong>. Los otros dos aspectos se evaluaron con una pregunta cada uno.`}</p>
+      ${est.comentario ? `<div style="margin:14px 0 4px;background:${C.fondo};border-left:4px solid ${C.primario};border-radius:8px;padding:12px 14px;"><div style="font-size:12px;line-height:16px;font-weight:700;letter-spacing:0.5px;color:${C.tenue};text-transform:uppercase;">Retroalimentación del docente</div><div style="font-size:14px;line-height:21px;margin-top:6px;color:${C.texto};">${conSaltos(est.comentario)}</div></div>` : ''}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${filas}</table>`);
+    if (est.aspecto) lineas.splice(lineas.length - E.DEFENSA.length, 0, `Aspecto expuesto: ${E.textoAspecto(est.aspecto)}`);
+    if (est.comentario) lineas.push('', 'Retroalimentación del docente:', est.comentario);
+  }
+
+  cuerpo += `<tr><td style="padding:4px 8px 0;font-size:13px;line-height:19px;color:${C.tenue};">Si tienes dudas sobre tu evaluación, responde a este correo o consúltalo con tu docente en la próxima clase.</td></tr>`;
+  lineas.push('', '—', 'Correo automático de la plataforma de propuestas · DSY1102 · Duoc UC');
+  const html = documento({ titulo: asunto, preencabezado: `Tu nota del Examen Transversal es ${notaTxt}.`, cuerpo });
+  return { asunto, html, texto: lineas.join('\n') };
+}
+
+module.exports = { armarCorreo, correoNota };

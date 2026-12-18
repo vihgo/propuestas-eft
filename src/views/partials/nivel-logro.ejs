@@ -1,0 +1,49 @@
+<%#
+  Selector del nivel de logro de un indicador de la pauta (100, 80, 60, 30, 0 % u otro porcentaje).
+  Parámetros: nombre (prefijo del campo), codigo, logro, otro, sugerido, comentario, error, etiquetaComentario
+%>
+<%
+  const ind = E.porCodigo[codigo];
+  const idBase = 'n-' + nombre.replace(/[^a-zA-Z0-9]+/g, '-').replace(/-+$/, '');
+  const valorLogro = locals.logro == null ? null : locals.logro;
+  const libre = E.esLibre(valorLogro) || (locals.otro != null && locals.otro !== '');
+  const sugerido = locals.sugerido == null ? null : locals.sugerido;
+  const seleccion = libre ? 'otro' : valorLogro == null ? '' : String(valorLogro);
+  const nivelActual = valorLogro == null ? null : E.nivelDe(valorLogro);
+%>
+<div class="nivel-logro<%= locals.error ? ' con-error' : '' %>" data-codigo="<%= codigo %>" data-peso="<%= ind.peso %>">
+  <div class="segmentos" role="radiogroup" aria-label="Nivel de logro de <%= ind.nombre %>">
+    <% E.NIVELES.forEach((n, k) => { %>
+      <label class="segmento<%= sugerido === n.valor ? ' es-sugerido' : '' %>" title="<%= n.nombre %>">
+        <input type="radio" name="<%= nombre %>[nivel]" value="<%= n.valor %>" <%= seleccion === String(n.valor) ? 'checked' : '' %>
+               data-nombre="<%= n.nombre %>" data-desc="<%= ind.niveles[k] %>">
+        <span><%= n.valor %>%</span>
+      </label>
+    <% }) %>
+    <label class="segmento segmento-otro<%= sugerido != null && !E.NIVELES.some(n => n.valor === sugerido) ? ' es-sugerido' : '' %>" title="Otro porcentaje">
+      <input type="radio" name="<%= nombre %>[nivel]" value="otro" <%= seleccion === 'otro' ? 'checked' : '' %>>
+      <span>Otro</span>
+    </label>
+  </div>
+  <% if (sugerido != null) { %><span class="leyenda-sugerido">Nivel sugerido por el pre-informe: <%= E.formatoPct(sugerido) %>%</span><% } %>
+  <div class="nivel-otro">
+    <label for="<%= idBase %>-otro">Porcentaje de logro</label>
+    <input id="<%= idBase %>-otro" type="number" inputmode="decimal" min="0" max="100" step="0.5" name="<%= nombre %>[otro]"
+           value="<%= libre ? (locals.otro != null && locals.otro !== '' ? locals.otro : valorLogro) : '' %>"> <span>%</span>
+  </div>
+  <p class="nivel-descripcion" aria-live="polite">
+    <% if (nivelActual) { %><strong><%= nivelActual.nombre %><%= libre ? ' (valor libre)' : '' %>.</strong> <%= E.descripcionNivel(codigo, valorLogro) %>
+    <% } else { %><span class="tenue">Selecciona un nivel para ver su descripción en la pauta.</span><% } %>
+  </p>
+  <% if (locals.error) { %><p class="nivel-error" role="alert"><%= error %></p><% } %>
+  <details class="nivel-pauta">
+    <summary>Ver los cinco niveles de la pauta</summary>
+    <dl>
+      <% E.NIVELES.forEach((n, k) => { %><dt><%= n.valor %>% · <%= n.nombre %></dt><dd><%= ind.niveles[k] %></dd><% }) %>
+    </dl>
+  </details>
+  <div class="nivel-comentario">
+    <label for="<%= idBase %>-com"><%= locals.etiquetaComentario || 'Comentario para el estudiante' %> <span class="tenue">(opcional; obligatorio si usas otro porcentaje)</span></label>
+    <textarea id="<%= idBase %>-com" name="<%= nombre %>[comentario]" rows="2" maxlength="1500"><%= locals.comentario || '' %></textarea>
+  </div>
+</div>

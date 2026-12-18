@@ -1,0 +1,144 @@
+<%- include('../partials/cabecera', { tituloPagina: 'Defensa · ' + p.nombre_proyecto, esAdmin: true, claseBody: 'admin evaluacion' }) %>
+<%- include('evaluacion-cabecera') %>
+<%
+  const pre = ev.preinforme;
+  const preguntas = (pre && pre.preguntas) || [];
+  const normal = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  // Commits del estudiante según el pre-informe (por correo o por nombre)
+  const autorDe = s => pre && pre.git ? pre.git.autores.find(a => (a.correo && a.correo === s.correo)
+    || (a.nombre && normal(s.nombre).split(/\s+/).filter(x => x.length > 2).some(x => normal(a.nombre).includes(x)))) : null;
+%>
+<div class="alerta alerta-info">
+  Para cada estudiante: marca el aspecto que le tocó exponer (se evalúa en su exposición) y elige una pregunta para cada uno de los otros dos aspectos. Si prefieres que exponga los tres, elige «Los tres aspectos»: se evalúan en su exposición y las preguntas quedan opcionales. Luego asigna el nivel de logro de los cinco indicadores individuales. La exposición y la participación en Git se evalúan para todos.
+  <% if (!pre) { %><br><strong>Aún no importas el pre-informe:</strong> no hay preguntas propuestas, pero puedes escribir las tuyas.<% } %>
+</div>
+
+<form method="post" action="/admin/evaluacion/<%= p.id %>/defensa" class="formulario form-evaluacion" id="form-defensa" novalidate>
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <div class="dos-columnas">
+    <div>
+      <% ev.estudiantes.forEach((s, n) => {
+           const est = ev.defensa.estudiantes[s.correo];
+           const rd = E.resumenDefensa(est);
+           const autor = autorDe(s);
+           const otros = ev.estudiantes.filter((o, k) => k !== n);
+      %>
+        <section class="tarjeta estudiante<%= est.asistio ? '' : ' ausente' %>" id="estudiante-<%= n %>" data-n="<%= n %>" data-nombre="<%= s.nombre.split(/\s+/)[0] %>">
+          <header class="estudiante-cabecera">
+            <div>
+              <h2><%= s.nombre %></h2>
+              <p class="tenue"><%= s.correo %></p>
+            </div>
+            <span class="chip-ind <%= rd.completo ? 'chip-ind-listo' : 'chip-ind-pendiente' %>" data-salida="estado-<%= n %>"><%= rd.completo ? 'Completa' : 'Pendiente' %></span>
+          </header>
+
+          <label class="interruptor">
+            <input type="checkbox" name="est[<%= n %>][ausente]" value="1" <%= est.asistio ? '' : 'checked' %> class="marca-ausente">
+            <span>No se presentó a la defensa (los indicadores individuales quedan en 0%)</span>
+          </label>
+
+          <div class="cuerpo-estudiante">
+            <fieldset class="aspecto">
+              <legend>Aspecto sorteado para exponer</legend>
+              <div class="segmentos segmentos-aspecto">
+                <% Object.entries(E.ASPECTOS).forEach(([k, a]) => { %>
+                  <label class="segmento"><input type="radio" name="est[<%= n %>][aspecto]" value="<%= k %>" <%= est.aspecto === k ? 'checked' : '' %>><span><strong><%= k %></strong> · <%= a.nombre %></span></label>
+                <% }) %>
+                <label class="segmento segmento-todos"><input type="radio" name="est[<%= n %>][aspecto]" value="<%= E.TODOS %>" <%= est.aspecto === E.TODOS ? 'checked' : '' %>><span><strong>Los tres aspectos</strong> · EA1, EA2 y EA3</span></label>
+              </div>
+            </fieldset>
+
+            <% E.DEFENSA.forEach(i => {
+                 const v = est.indicadores[i.codigo] || {};
+                 const esAspecto = E.INDICADORES_ASPECTO.includes(i.codigo);
+                 const clave = `${n}-${i.codigo}`;
+                 const aspectoId = esAspecto ? Object.keys(E.ASPECTOS).find(k => E.ASPECTOS[k].indicador === i.codigo) : '';
+                 const todos = esAspecto && est.aspecto === E.TODOS;
+                 const expuesto = esAspecto && (est.aspecto === aspectoId || todos);
+            %>
+              <div class="bloque-ind<%= esAspecto ? ' bloque-aspecto' : '' %><%= expuesto ? ' es-expuesto' : '' %><%= todos ? ' es-todos' : '' %><%= esAspecto && est.aspecto && !expuesto ? ' con-pregunta' : '' %>" data-aspecto="<%= aspectoId %>" id="e<%= n %>-<%= i.codigo %>">
+                <div class="bloque-ind-cabecera">
+                  <div>
+                    <span class="indicador-codigo">IE <%= i.codigo %> · <%= i.peso %>%</span>
+                    <h3><%= i.nombre %></h3>
+                  </div>
+                  <% if (esAspecto) { %>
+                    <span class="chip-modo modo-expuesto">Evaluado en su exposición</span>
+                    <span class="chip-modo modo-pregunta">Se evalúa con una pregunta</span>
+                    <span class="chip-modo modo-sin">Elige el aspecto sorteado</span>
+                  <% } else { %>
+                    <span class="chip-modo modo-fijo"><%= i.codigo === '0.1.1' ? 'Observado en la exposición' : 'Repositorio y explicación' %></span>
+                  <% } %>
+                </div>
+                <details class="indicador-pauta"><summary>Qué pide la pauta</summary><p><%= i.descripcion %></p></details>
+
+                <% if (i.codigo === '3.6.2') { %>
+                  <p class="evidencia-git tenue">
+                    <% if (autor) { %>Según el pre-informe: <strong><%= autor.commits %> commits</strong> de «<%= autor.nombre %>»<%= autor.primer ? ` entre ${autor.primer} y ${autor.ultimo || autor.primer}` : '' %>.
+                    <% } else if (pre && pre.git && pre.git.autores.length) { %><strong>El pre-informe no encontró commits de este estudiante.</strong> Revisa si usó otra cuenta.
+                    <% } else { %>Revisa sus commits en el repositorio y pregúntale por el flujo de ramas.<% } %>
+                  </p>
+                <% } %>
+
+                <% if (esAspecto) {
+                     const propias = preguntas.map((q, k) => ({ ...q, k })).filter(q => q.indicador === i.codigo);
+                     const elegida = est.preguntas[i.codigo];
+                     const sel = elegida ? (elegida.origen === 'docente' ? 'otra' : String(elegida.indice)) : '';
+                     const errorPreg = errores[`${n}-${i.codigo}-preg`];
+                %>
+                  <fieldset class="preguntas<%= errorPreg ? ' con-error' : '' %>">
+                    <legend>Pregunta para <%= s.nombre.split(/\s+/)[0] %><span class="opcional"> (opcional)</span></legend>
+                    <% propias.forEach(q => {
+                         const usadaCon = otros.filter(o => { const e2 = ev.defensa.estudiantes[o.correo].preguntas[i.codigo]; return e2 && e2.origen === 'propuesta' && e2.indice === q.k; }).map(o => o.nombre.split(/\s+/)[0]);
+                    %>
+                      <label class="pregunta-opcion" data-indice="<%= q.k %>">
+                        <input type="radio" name="est[<%= n %>][preg][<%= i.codigo %>][sel]" value="<%= q.k %>" <%= sel === String(q.k) ? 'checked' : '' %>>
+                        <span>
+                          <span class="pregunta-texto"><%= q.pregunta %></span>
+                          <span class="pregunta-usada" data-usada><%= usadaCon.length ? 'Ya la usaste con ' + usadaCon.join(' y ') : '' %></span>
+                          <% if (q.respuesta_esperada) { %><details class="respuesta-esperada"><summary>Qué debería responder</summary><span><%= q.respuesta_esperada %></span></details><% } %>
+                        </span>
+                      </label>
+                    <% }) %>
+                    <label class="pregunta-opcion pregunta-otra">
+                      <input type="radio" name="est[<%= n %>][preg][<%= i.codigo %>][sel]" value="otra" <%= sel === 'otra' ? 'checked' : '' %>>
+                      <span>
+                        <span class="pregunta-texto">Otra pregunta</span>
+                        <textarea name="est[<%= n %>][preg][<%= i.codigo %>][texto]" rows="2" maxlength="600" aria-label="Escribe la pregunta" placeholder="Escribe la pregunta que hiciste"><%= elegida && elegida.origen === 'docente' ? elegida.texto : '' %></textarea>
+                      </span>
+                    </label>
+                    <% if (errorPreg) { %><p class="nivel-error" role="alert"><%= errorPreg %></p><% } %>
+                  </fieldset>
+                <% } %>
+
+                <%- include('../partials/nivel-logro', { nombre: `est[${n}][ind][${i.codigo}]`, codigo: i.codigo, logro: v.logro, otro: v.otro, sugerido: null, comentario: v.comentario, error: errores[clave] }) %>
+              </div>
+            <% }) %>
+          </div>
+
+          <%- include('../partials/campo', { nombre: `est[${n}][comentario]`, etiqueta: `Retroalimentación para ${s.nombre.split(/\s+/)[0]}`, tipo: 'textarea', filas: 4, max: 3000, valor: est.comentario, ayuda: 'Aparece en su correo, sobre el detalle de la defensa.' }) %>
+        </section>
+      <% }) %>
+    </div>
+
+    <aside>
+      <section class="tarjeta panel-lateral resumen-ev">
+        <h2>Defensa individual</h2>
+        <p class="tenue">Logro de cada estudiante en los indicadores individuales (<%= E.PESO_DEFENSA %>% de la nota).</p>
+        <ul class="resumen-estudiantes">
+          <% ev.estudiantes.forEach((s, n) => { const rd = E.resumenDefensa(ev.defensa.estudiantes[s.correo]); %>
+            <li>
+              <a href="#estudiante-<%= n %>"><%= s.nombre %></a>
+              <span class="cifra-media"><span data-salida="pct-<%= n %>"><%= E.formatoPct(rd.porcentaje) %></span>%</span>
+            </li>
+          <% }) %>
+        </ul>
+        <% if (Object.keys(errores).length) { %><div class="alerta alerta-error">Revisa los campos marcados en rojo.</div><% } %>
+        <button class="boton boton-ancho" type="submit">Guardar la defensa</button>
+        <p class="tenue nota-guardar">Guarda después de cada estudiante para no perder lo registrado.</p>
+      </section>
+    </aside>
+  </div>
+</form>
+<script src="/evaluacion.js?v=<%= version %>"></script>
+<%- include('../partials/pie') %>

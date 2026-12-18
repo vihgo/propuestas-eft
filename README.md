@@ -145,3 +145,28 @@ public/estilos.css   estilos
 - El panel docente se protege con `ADMIN_PASSWORD`; tras 5 intentos fallidos se bloquea por 10 minutos.
 - El código de cada propuesta funciona como su llave: quien lo tenga puede verla y corregirla mientras no esté aprobada.
 - Se guardan nombre y correo institucional (solo se aceptan correos @duocuc.cl) de los integrantes. Elimina el proyecto de Railway cuando ya no lo necesites.
+
+## Evaluación del Examen Transversal
+
+Menú del docente → **Evaluación**. Solo aparecen las propuestas aprobadas. Cada proyecto tiene tres pestañas:
+
+1. **Encargo grupal (40%)**: se importa el pre-informe (`preinforme-CODIGO.json`) y se confirma o ajusta el nivel de cada uno de los 18 indicadores de la pauta (100, 80, 60, 30, 0% u otro porcentaje con comentario). Los indicadores marcados «Requiere tu criterio» quedan sin nivel hasta que el docente lo elige. Si la aplicación no compila o no se conecta a la base de datos, se marca «No cumple la condición» y la nota es 1,0.
+2. **Defensa individual (60%)**: por estudiante, el aspecto sorteado (EA1, EA2 o EA3) se evalúa en su exposición y los otros dos con una pregunta, elegida entre las propuestas del pre-informe o escrita por el docente. También se evalúan la exposición (IE 0.1.1) y la participación en Git (IE 3.6.2).
+3. **Nota y correo**: nota de 1,0 a 7,0 con 60% de exigencia, vista previa y envío de un correo individual con el desglose por indicador, la descripción del nivel en la pauta y los comentarios. En la lista se pueden descargar todas las notas en CSV.
+
+La pauta está en `src/pauta-eft.js` (generada desde el PDF oficial) y los cálculos en `src/evaluacion.js`.
+
+### Formato del pre-informe
+
+```json
+{
+  "formato": "preinforme-eft", "version": 1, "codigo": "ABCD-1234", "proyecto": "Nombre", "fecha": "2026-12-18",
+  "repositorio": "https://github.com/...",
+  "condicion": { "compila": true, "conecta_bd": true, "detalle": "Cómo se probó" },
+  "resumen": "Texto breve", "fortalezas": ["..."], "mejoras": ["..."],
+  "indicadores": [ { "codigo": "1.1.1", "nivel": 80, "evidencia": "...", "requiere_docente": false, "motivo": "" } ],
+  "git": { "commits": 14, "ramas": ["main", "dev"], "fusiones": 1, "detalle": "...",
+           "autores": [ { "nombre": "...", "correo": "...", "commits": 9, "primer": "2026-12-01", "ultimo": "2026-12-15" } ] },
+  "preguntas": [ { "indicador": "1.4.1", "pregunta": "...", "respuesta_esperada": "..." } ]
+}
+```
