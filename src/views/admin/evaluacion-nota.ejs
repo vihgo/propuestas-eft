@@ -1,7 +1,8 @@
 <%- include('../partials/cabecera', { tituloPagina: 'Nota · ' + p.nombre_proyecto, esAdmin: true, claseBody: 'admin evaluacion' }) %>
 <%- include('evaluacion-cabecera') %>
 <%
-  const todosCompletos = estudiantes.every(s => s.r.completo);
+  const activos = estudiantes.filter(s => !s.excluido);
+  const todosCompletos = activos.length > 0 && activos.every(s => s.r.completo);
   const RES = { enviado: ['Enviado', 'aprobada'], error: ['Error', 'rechazada'], omitido: ['No enviado', 'pendiente'] };
 %>
 <% if (!correoActivo.activo) { %>
@@ -10,6 +11,15 @@
 
 <div class="tarjetas-nota">
   <% estudiantes.forEach((s, n) => { const r = s.r; const est = ev.defensa.estudiantes[s.correo]; %>
+    <% if (s.excluido) { %>
+      <section class="tarjeta tarjeta-nota excluida">
+        <header class="estudiante-cabecera">
+          <div><h2><%= s.nombre %></h2><p class="tenue"><%= s.correo %></p></div>
+          <span class="chip-ind chip-ind-pendiente">Excluido</span>
+        </header>
+        <p class="tenue">No se evalúa ni recibe correo<%= est.motivo_exclusion ? ': ' + est.motivo_exclusion : '' %>. Puedes volver a incluirlo en la <a href="/admin/evaluacion/<%= p.id %>/defensa#estudiante-<%= n %>">pestaña Defensa</a>.</p>
+      </section>
+    <% return; } %>
     <section class="tarjeta tarjeta-nota<%= r.completo ? '' : ' incompleta' %>">
       <header class="estudiante-cabecera">
         <div>
@@ -74,10 +84,10 @@
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <input type="hidden" name="n" value="todos">
       <button class="boton" type="submit" <%= todosCompletos && correoActivo.activo ? '' : 'disabled' %>
-              onclick="return confirm('¿Enviar la nota a los <%= estudiantes.length %> integrantes del equipo?');">Enviar a todo el equipo</button>
+              onclick="return confirm('¿Enviar la nota a <%= activos.length === 1 ? 'el integrante evaluado' : 'los ' + activos.length + ' integrantes evaluados' %> del equipo?');">Enviar a todo el equipo</button>
     </form>
   </div>
-  <% if (!todosCompletos) { %><p class="tenue">El envío se habilita cuando el encargo y la defensa de todos los integrantes están completos.</p><% } %>
+  <% if (!todosCompletos) { %><p class="tenue">El envío se habilita cuando el encargo y la defensa de todos los integrantes evaluados están completos. Los integrantes excluidos no reciben correo.</p><% } %>
   <h3>Correos de notas enviados</h3>
   <% if (!envios.length) { %>
     <p class="tenue">Todavía no se han enviado notas de este equipo.</p>

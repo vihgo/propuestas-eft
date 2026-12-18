@@ -102,6 +102,7 @@
       b.classList.toggle('con-pregunta', !!aspecto && !expuesto);
     });
     sec.classList.toggle('ausente', sec.querySelector('.marca-ausente').checked);
+    sec.classList.toggle('excluido', sec.querySelector('.marca-excluir').checked);
   }
 
   function preguntaElegida(b) {
@@ -128,12 +129,13 @@
         });
       }
       if (ausente) { total = 0; completo = true; }
+      var excluido = sec.querySelector('.marca-excluir').checked;
       var pct = document.querySelector('[data-salida="pct-' + n + '"]');
-      if (pct) pct.textContent = fmt(total / 60 * 100);
+      if (pct) pct.textContent = excluido ? 'Excluido' : fmt(total / 60 * 100) + '%';
       var chip = sec.querySelector('[data-salida="estado-' + n + '"]');
       if (chip) {
-        chip.textContent = completo ? 'Completa' : 'Pendiente';
-        chip.className = 'chip-ind ' + (completo ? 'chip-ind-listo' : 'chip-ind-pendiente');
+        chip.textContent = excluido ? 'Excluido' : completo ? 'Completa' : 'Pendiente';
+        chip.className = 'chip-ind ' + (completo && !excluido ? 'chip-ind-listo' : 'chip-ind-pendiente');
       }
     });
     // Marca las preguntas que ya usaste con otro integrante para no repetirlas
@@ -156,7 +158,7 @@
     estudiantes().forEach(function (sec) {
       aplicarAspecto(sec);
       sec.addEventListener('change', function (e) {
-        if (e.target.closest('.aspecto') || e.target.classList.contains('marca-ausente')) aplicarAspecto(sec);
+        if (e.target.closest('.aspecto') || e.target.classList.contains('marca-ausente') || e.target.classList.contains('marca-excluir')) aplicarAspecto(sec);
         if (e.target.closest('.pregunta-otra') && e.target.type === 'radio') {
           var t = e.target.closest('.pregunta-otra').querySelector('textarea');
           if (t) t.focus();

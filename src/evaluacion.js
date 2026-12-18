@@ -178,7 +178,7 @@ function vacioEncargo() {
   return { condicion: null, condicion_detalle: '', indicadores: {}, comentario_general: '' };
 }
 function vacioEstudiante() {
-  return { asistio: true, aspecto: '', indicadores: {}, preguntas: {}, comentario: '' };
+  return { asistio: true, excluido: false, motivo_exclusion: '', aspecto: '', indicadores: {}, preguntas: {}, comentario: '' };
 }
 
 /** Resumen del encargo: puntos sobre 40, indicadores evaluados y pendientes. */
@@ -208,6 +208,7 @@ const indicadoresConPregunta = aspecto => (ASPECTOS[aspecto] ? INDICADORES_ASPEC
 
 function resumenDefensa(est) {
   const e = est || vacioEstudiante();
+  if (e.excluido) return { puntos: 0, porcentaje: 0, completo: true, ausente: false, excluido: true, faltan: [] };
   if (e.asistio === false) return { puntos: 0, porcentaje: 0, completo: true, ausente: true, faltan: [] };
   const faltan = [];
   if (!aspectoValido(e.aspecto)) faltan.push('el aspecto sorteado');
@@ -247,10 +248,16 @@ function armar(fila, p) {
     defensa: leerJson(fila && fila.defensa) || { estudiantes: {} },
     actualizado: fila ? fila.actualizado : null,
   };
-  ev.estudiantes = p.datos.integrantes.map(i => ({ nombre: i.nombre, correo: correoDe(i) }));
+  // Un mismo correo registrado dos veces corresponde a un solo estudiante.
+  const vistos = new Set();
+  ev.estudiantes = p.datos.integrantes.map(i => ({ nombre: i.nombre, correo: correoDe(i) }))
+    .filter(s => s.correo && !vistos.has(s.correo) && vistos.add(s.correo));
   ev.estudiantes.forEach(s => {
     ev.defensa.estudiantes[s.correo] = { ...vacioEstudiante(), ...(ev.defensa.estudiantes[s.correo] || {}) };
+    s.excluido = Boolean(ev.defensa.estudiantes[s.correo].excluido);
   });
+  // Estudiantes que reciben nota (los excluidos no se evalúan ni reciben correo)
+  ev.activos = ev.estudiantes.filter(s => !s.excluido);
   return ev;
 }
 

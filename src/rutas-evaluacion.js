@@ -52,14 +52,14 @@ module.exports = function rutasEvaluacion(app, { pool, buscarPorId, soloDocente,
     const filasVista = propuestas.map(p => {
       const ev = evs.get(p.id);
       const re = E.resumenEncargo(ev.encargo, ev.preinforme);
-      const estudiantes = ev.estudiantes.map(s => ({ ...s, r: E.resultadoEstudiante(ev, s.correo) }));
+      const estudiantes = ev.activos.map(s => ({ ...s, r: E.resultadoEstudiante(ev, s.correo) }));
       return { p, ev, re, estudiantes, defensas: estudiantes.filter(s => s.r.defensa.completo).length, enviado: enviados.get(p.id) || null };
     });
     const resumen = {
       total: filasVista.length,
       preinforme: filasVista.filter(f => f.ev.preinforme).length,
       encargo: filasVista.filter(f => f.re.completo || f.re.noCumple).length,
-      defensa: filasVista.filter(f => f.defensas === f.estudiantes.length).length,
+      defensa: filasVista.filter(f => f.estudiantes.length && f.defensas === f.estudiantes.length).length,
       enviadas: filasVista.filter(f => f.enviado).length,
     };
     res.render('admin/evaluacion-lista', { filas: filasVista, resumen, seccion, csrf: req.session.csrf });
@@ -75,7 +75,7 @@ module.exports = function rutasEvaluacion(app, { pool, buscarPorId, soloDocente,
     const lineas = [cab.map(celda).join(';')];
     propuestas.forEach(p => {
       const ev = evs.get(p.id);
-      ev.estudiantes.forEach(s => {
+      ev.activos.forEach(s => {
         const r = E.resultadoEstudiante(ev, s.correo);
         const est = ev.defensa.estudiantes[s.correo];
         lineas.push([p.seccion, p.codigo, p.nombre_proyecto, s.nombre, s.correo,
@@ -213,6 +213,8 @@ module.exports = function rutasEvaluacion(app, { pool, buscarPorId, soloDocente,
     ev.estudiantes.forEach((s, n) => {
       const d = entrada[n] || {};
       const est = {
+        excluido: d.excluir === '1',
+        motivo_exclusion: texto(d.motivo_exclusion, 300),
         asistio: d.ausente !== '1',
         aspecto: E.aspectoValido(d.aspecto) ? d.aspecto : '',
         indicadores: {},
@@ -225,6 +227,7 @@ module.exports = function rutasEvaluacion(app, { pool, buscarPorId, soloDocente,
         const { logro, error, libre } = E.leerLogro(v);
         const comentario = texto(v.comentario, 1500);
         est.indicadores[i.codigo] = { logro, comentario };
+        if (est.excluido) return;   // un integrante excluido no se valida
         if (error) { errores[`${n}-${i.codigo}`] = error; est.indicadores[i.codigo].otro = v.otro; }
         else if (libre && !comentario) errores[`${n}-${i.codigo}`] = 'Si asignas un porcentaje distinto a los niveles de la pauta, explica el motivo en el comentario.';
       });
@@ -235,7 +238,7 @@ module.exports = function rutasEvaluacion(app, { pool, buscarPorId, soloDocente,
         if (sel === 'otra') {
           const t = texto(v.texto, 600);
           if (t) est.preguntas[c] = { texto: t, origen: 'docente' };
-          else if (est.aspecto && E.indicadoresConPregunta(est.aspecto).includes(c)) errores[`${n}-${c}-preg`] = 'Escribe la pregunta que hiciste.';
+          else if (!est.excluido && est.aspecto && E.indicadoresConPregunta(est.aspecto).includes(c)) errores[`${n}-${c}-preg`] = 'Escribe la pregunta que hiciste.';
         } else if (sel !== '' && preguntas[Number(sel)] && preguntas[Number(sel)].indicador === c) {
           est.preguntas[c] = { texto: preguntas[Number(sel)].pregunta, origen: 'propuesta', indice: Number(sel) };
         }
@@ -244,8 +247,12 @@ module.exports = function rutasEvaluacion(app, { pool, buscarPorId, soloDocente,
       if (E.ASPECTOS[est.aspecto]) delete est.preguntas[E.ASPECTOS[est.aspecto].indicador];
       defensa.estudiantes[s.correo] = est;
     });
+    if (ev.estudiantes.every(s => defensa.estudiantes[s.correo].excluido)) {
+      errores.todos = 'Debe quedar al menos un integrante en la evaluación.';
+    }
     if (Object.keys(errores).length) {
       ev.defensa = defensa;
+      ev.estudiantes.forEach(s => { s.excluido = defensa.estudiantes[s.correo].excluido; });
       return vistaDefensa(res.status(422), req, { p, ev }, { errores });
     }
     await E.guardar(p.id, { defensa });
@@ -253,6 +260,7 @@ module.exports = function rutasEvaluacion(app, { pool, buscarPorId, soloDocente,
     const estados = ev.estudiantes.map(s => {
       const r = E.resumenDefensa(defensa.estudiantes[s.correo]);
       const nombre = s.nombre.split(/\s+/)[0];
+      if (r.excluido) return `${nombre}: excluido de la evaluación`;
       return r.completo ? `${nombre}: ${r.ausente ? 'no se presentó' : E.formatoPct(r.porcentaje) + '% de logro'}` : `${nombre}: faltan ${r.faltan.length} datos`;
     });
     req.session.aviso = { tipo: 'exito', texto: 'Defensa guardada. ' + estados.join(' · ') + '.' };
@@ -287,13 +295,14 @@ module.exports = function rutasEvaluacion(app, { pool, buscarPorId, soloDocente,
     const x = await cargar(req, res);
     if (!x) return;
     const { p, ev } = x;
-    const elegidos = req.body.n === 'todos' ? ev.estudiantes.map((s, i) => i) : [parseInt(req.body.n, 10)].filter(i => ev.estudiantes[i]);
+    const elegidos = req.body.n === 'todos' ? ev.estudiantes.map((s, i) => i).filter(i => !ev.estudiantes[i].excluido) : [parseInt(req.body.n, 10)].filter(i => ev.estudiantes[i]);
     const enviados = [];
     const problemas = [];
     for (const i of elegidos) {
       const s = ev.estudiantes[i];
       const r = E.resultadoEstudiante(ev, s.correo);
       const nombre = s.nombre.split(/\s+/)[0];
+      if (s.excluido) { problemas.push(`${nombre}: está excluido de la evaluación`); continue; }
       if (!r.completo) { problemas.push(`${nombre}: la evaluación aún no está completa`); continue; }
       const c = correoNota({ p, estudiante: s, ev, r, E });
       const envio = await correo.enviar({ propuestaId: p.id, codigo: p.codigo, tipo: 'nota', para: [s.correo], asunto: c.asunto, html: c.html, texto: c.texto });

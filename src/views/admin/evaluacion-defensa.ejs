@@ -23,15 +23,24 @@
            const autor = autorDe(s);
            const otros = ev.estudiantes.filter((o, k) => k !== n);
       %>
-        <section class="tarjeta estudiante<%= est.asistio ? '' : ' ausente' %>" id="estudiante-<%= n %>" data-n="<%= n %>" data-nombre="<%= s.nombre.split(/\s+/)[0] %>">
+        <section class="tarjeta estudiante<%= est.asistio ? '' : ' ausente' %><%= est.excluido ? ' excluido' : '' %>" id="estudiante-<%= n %>" data-n="<%= n %>" data-nombre="<%= s.nombre.split(/\s+/)[0] %>">
           <header class="estudiante-cabecera">
             <div>
               <h2><%= s.nombre %></h2>
               <p class="tenue"><%= s.correo %></p>
             </div>
-            <span class="chip-ind <%= rd.completo ? 'chip-ind-listo' : 'chip-ind-pendiente' %>" data-salida="estado-<%= n %>"><%= rd.completo ? 'Completa' : 'Pendiente' %></span>
+            <span class="chip-ind <%= rd.excluido ? 'chip-ind-pendiente' : rd.completo ? 'chip-ind-listo' : 'chip-ind-pendiente' %>" data-salida="estado-<%= n %>"><%= rd.excluido ? 'Excluido' : rd.completo ? 'Completa' : 'Pendiente' %></span>
           </header>
 
+          <div class="exclusion">
+            <label class="interruptor interruptor-excluir">
+              <input type="checkbox" name="est[<%= n %>][excluir]" value="1" <%= est.excluido ? 'checked' : '' %> class="marca-excluir">
+              <span>Excluir de la evaluación: no es integrante real del equipo (no recibe nota ni correo)</span>
+            </label>
+            <input class="motivo-exclusion" type="text" name="est[<%= n %>][motivo_exclusion]" maxlength="300" value="<%= est.motivo_exclusion || '' %>" placeholder="Motivo (opcional), por ejemplo: integrante de relleno en la propuesta" aria-label="Motivo de la exclusión">
+          </div>
+
+          <div class="cuerpo-excluible">
           <label class="interruptor">
             <input type="checkbox" name="est[<%= n %>][ausente]" value="1" <%= est.asistio ? '' : 'checked' %> class="marca-ausente">
             <span>No se presentó a la defensa (los indicadores individuales quedan en 0%)</span>
@@ -117,6 +126,7 @@
           </div>
 
           <%- include('../partials/campo', { nombre: `est[${n}][comentario]`, etiqueta: `Retroalimentación para ${s.nombre.split(/\s+/)[0]}`, tipo: 'textarea', filas: 4, max: 3000, valor: est.comentario, ayuda: 'Aparece en su correo, sobre el detalle de la defensa.' }) %>
+          </div>
         </section>
       <% }) %>
     </div>
@@ -129,11 +139,12 @@
           <% ev.estudiantes.forEach((s, n) => { const rd = E.resumenDefensa(ev.defensa.estudiantes[s.correo]); %>
             <li>
               <a href="#estudiante-<%= n %>"><%= s.nombre %></a>
-              <span class="cifra-media"><span data-salida="pct-<%= n %>"><%= E.formatoPct(rd.porcentaje) %></span>%</span>
+              <span class="cifra-media"><span data-salida="pct-<%= n %>"><%= rd.excluido ? 'Excluido' : E.formatoPct(rd.porcentaje) + '%' %></span></span>
             </li>
           <% }) %>
         </ul>
-        <% if (Object.keys(errores).length) { %><div class="alerta alerta-error">Revisa los campos marcados en rojo.</div><% } %>
+        <% if (errores.todos) { %><div class="alerta alerta-error"><%= errores.todos %></div>
+        <% } else if (Object.keys(errores).length) { %><div class="alerta alerta-error">Revisa los campos marcados en rojo.</div><% } %>
         <button class="boton boton-ancho" type="submit">Guardar la defensa</button>
         <p class="tenue nota-guardar">Guarda después de cada estudiante para no perder lo registrado.</p>
       </section>

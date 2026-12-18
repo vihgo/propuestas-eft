@@ -746,3 +746,13 @@ form.no-cumple .grupo-indicadores { opacity: 0.45; }
 .preguntas .opcional { display: none; font-weight: 400; color: var(--md-on-surface-variant); }
 .bloque-aspecto.es-todos .opcional { display: inline; }
 .segmento-todos { background: var(--md-surface-container-low); }
+/* Integrante excluido de la evaluación */
+.exclusion { display: grid; gap: 6px; margin: 0 0 12px; padding: 10px 12px; border-radius: var(--md-shape-sm); background: var(--md-surface-container-low); }
+.exclusion .interruptor { margin: 0; }
+.interruptor-excluir input { accent-color: var(--md-on-surface-variant); }
+.motivo-exclusion { display: none; height: 36px; padding: 0 10px; font: 14px var(--md-font); border: 1px solid var(--md-outline); border-radius: var(--md-shape-xs); }
+.estudiante.excluido .motivo-exclusion, html:not(.js) .motivo-exclusion { display: block; }
+.estudiante.excluido .cuerpo-excluible { display: none; }
+.estudiante.excluido h2 { color: var(--md-on-surface-variant); text-decoration: line-through; }
+.tarjeta-nota.excluida { opacity: 0.75; }
+.tarjeta-nota.excluida h2 { text-decoration: line-through; }
