@@ -113,8 +113,11 @@ module.exports = function rutasEvaluacion(app, { pool, buscarPorId, soloDocente,
     const { preinforme, errores, avisos } = E.validarPreinforme(contenido, p);
     if (errores.length) return vistaEncargo(res.status(422), req, x, { erroresPre: errores });
 
-    // El pre-informe sugiere; nunca reemplaza lo que ya evaluaste.
-    const enc = ev.encargo;
+    // El pre-informe sugiere; nunca reemplaza lo que ya evaluaste,
+    // salvo que pidas reevaluar el encargo desde cero con el nuevo archivo.
+    const reemplaza = !!ev.preinforme;
+    const reevaluar = reemplaza && req.body.modo === 'reevaluar';
+    const enc = reevaluar ? E.vacioEncargo() : ev.encargo;
     let aplicados = 0;
     E.ENCARGO.forEach(i => {
       const s = preinforme.indicadores[i.codigo];
@@ -131,13 +134,37 @@ module.exports = function rutasEvaluacion(app, { pool, buscarPorId, soloDocente,
       if (preinforme.mejoras.length) partes.push('Aspectos a mejorar:\n' + preinforme.mejoras.map(f => '- ' + f).join('\n'));
       enc.comentario_general = partes.join('\n\n');
     }
-    await E.guardar(p.id, { preinforme, encargo: enc });
+    // Las preguntas de la defensa que venían del pre-informe anterior se conservan como texto:
+    // si el nuevo archivo trae otras preguntas, ya no apuntan al mismo índice.
+    let defensa = null;
+    if (reemplaza) {
+      Object.values(ev.defensa.estudiantes || {}).forEach(est => {
+        Object.entries(est.preguntas || {}).forEach(([c, q]) => {
+          const nueva = preinforme.preguntas[q.indice];
+          if (q.origen === 'propuesta' && !(nueva && nueva.indicador === c && nueva.pregunta === q.texto)) {
+            est.preguntas[c] = { texto: q.texto, origen: 'docente' };
+            defensa = ev.defensa;
+          }
+        });
+      });
+    }
+    await E.guardar(p.id, defensa ? { preinforme, encargo: enc, defensa } : { preinforme, encargo: enc });
     const criterio = E.ENCARGO.filter(i => preinforme.indicadores[i.codigo] && preinforme.indicadores[i.codigo].requiere_docente).length;
+    const detalles = [...avisos];
+    if (reevaluar) {
+      const [[envio]] = await pool.query(
+        `SELECT MAX(fecha) AS fecha FROM notificacion WHERE propuesta_id = ? AND tipo = 'nota' AND resultado = 'enviado'`, [p.id]);
+      if (envio && envio.fecha) detalles.push('La nota de este proyecto ya se había enviado por correo. Cuando termines de revisar el encargo, vuelve a enviarla desde la pestaña Nota.');
+    }
+    const cola = criterio ? ` y ${criterio} ${criterio === 1 ? 'indicador requiere' : 'indicadores requieren'} tu criterio.` : '.';
     req.session.aviso = {
       tipo: 'exito',
-      texto: `Pre-informe importado. Se aplicaron ${aplicados} niveles sugeridos`
-        + (criterio ? ` y ${criterio} ${criterio === 1 ? 'indicador requiere' : 'indicadores requieren'} tu criterio.` : '.'),
-      detalles: avisos,
+      texto: reevaluar
+        ? `Pre-informe reemplazado y encargo reiniciado: se descartó tu evaluación anterior del encargo y se aplicaron ${aplicados} niveles sugeridos${cola} La defensa no cambió.`
+        : reemplaza
+          ? `Pre-informe reemplazado. Tu evaluación del encargo se mantuvo; se aplicaron ${aplicados} niveles sugeridos a indicadores que no tenían nivel${cola}`
+          : `Pre-informe importado. Se aplicaron ${aplicados} niveles sugeridos${cola}`,
+      detalles,
     };
     res.redirect(`/admin/evaluacion/${p.id}/encargo`);
   }));
@@ -203,14 +230,20 @@ module.exports = function rutasEvaluacion(app, { pool, buscarPorId, soloDocente,
   function vistaDefensa(res, req, { p, ev }, extra = {}) {
     res.render('admin/evaluacion-defensa', {
       p, ev, re: E.resumenEncargo(ev.encargo, ev.preinforme), tab: 'defensa',
-      aviso: null, errores: {}, csrf: req.session.csrf, ...extra,
+      aviso: null, errores: {}, actual: 0, csrf: req.session.csrf, ...extra,
     });
   }
+
+  /** Índice de estudiante pedido (?e= o campo del formulario), acotado al equipo. */
+  const indiceEstudiante = (v, total) => {
+    const n = Number.parseInt(v, 10);
+    return Number.isInteger(n) && n >= 0 && n < total ? n : 0;
+  };
 
   app.get('/admin/evaluacion/:id/defensa', soloDocente, enrutar(async (req, res) => {
     const x = await cargar(req, res);
     if (!x) return;
-    vistaDefensa(res, req, x, { aviso: tomarAviso(req) });
+    vistaDefensa(res, req, x, { aviso: tomarAviso(req), actual: indiceEstudiante(req.query.e, x.ev.estudiantes.length) });
   }));
 
   app.post('/admin/evaluacion/:id/defensa', soloDocente, verificarCsrf, enrutar(async (req, res) => {
@@ -264,7 +297,10 @@ module.exports = function rutasEvaluacion(app, { pool, buscarPorId, soloDocente,
     if (Object.keys(errores).length) {
       ev.defensa = defensa;
       ev.estudiantes.forEach(s => { s.excluido = defensa.estudiantes[s.correo].excluido; });
-      return vistaDefensa(res.status(422), req, { p, ev }, { errores });
+      // Abre el primer estudiante con errores para que se vean de inmediato
+      const conError = ev.estudiantes.findIndex((s, n) => Object.keys(errores).some(k => k.startsWith(`${n}-`)));
+      const actual = conError >= 0 ? conError : indiceEstudiante(req.body.actual, ev.estudiantes.length);
+      return vistaDefensa(res.status(422), req, { p, ev }, { errores, actual });
     }
     await E.guardar(p.id, { defensa });
     ev.defensa = defensa;
@@ -275,7 +311,8 @@ module.exports = function rutasEvaluacion(app, { pool, buscarPorId, soloDocente,
       return r.completo ? `${nombre}: ${r.ausente ? 'no se presentó' : E.formatoPct(r.porcentaje) + '% de logro'}` : `${nombre}: faltan ${r.faltan.length} datos`;
     });
     req.session.aviso = { tipo: 'exito', texto: 'Defensa guardada. ' + estados.join(' · ') + '.' };
-    res.redirect(`/admin/evaluacion/${p.id}/defensa`);
+    const siguiente = indiceEstudiante(req.body.siguiente ?? req.body.actual, ev.estudiantes.length);
+    res.redirect(`/admin/evaluacion/${p.id}/defensa?e=${siguiente}`);
   }));
 
   // ------------------------------------------------------------------ nota y correo

@@ -58,7 +58,7 @@
     <% } %>
   <% } %>
   <details class="importar"<%= !pre || erroresPre ? ' open' : '' %>>
-    <summary><%= pre ? 'Reemplazar el pre-informe' : 'Importar el pre-informe' %></summary>
+    <summary><%= pre ? 'Volver a cargar el pre-informe (archivo .json)' : 'Importar el pre-informe' %></summary>
     <form method="post" action="/admin/evaluacion/<%= p.id %>/preinforme" class="formulario form-importar">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <label class="archivo">
@@ -67,8 +67,22 @@
         <span class="archivo-nombre tenue">o pega el contenido abajo</span>
       </label>
       <textarea id="contenido-pre" name="contenido" rows="4" class="area-codigo" placeholder='{"formato": "preinforme-eft", ...}' aria-label="Contenido del pre-informe"></textarea>
-      <p class="tenue">Al importar, los niveles sugeridos solo se aplican a los indicadores que aún no has evaluado. Los indicadores que requieren tu criterio quedan sin nivel hasta que tú lo elijas.</p>
-      <button class="boton" type="submit">Importar</button>
+      <% if (pre) { %>
+        <fieldset class="modo-importar">
+          <legend>¿Qué hago con tu evaluación del encargo?</legend>
+          <label class="modo-opcion">
+            <input type="radio" name="modo" value="conservar" checked>
+            <span><strong>Conservarla</strong><span class="tenue">El nuevo archivo reemplaza la evidencia, las preguntas y las capturas. Tus niveles y comentarios se mantienen; solo se completan los indicadores que aún no tienen nivel.</span></span>
+          </label>
+          <label class="modo-opcion modo-reevaluar">
+            <input type="radio" name="modo" value="reevaluar">
+            <span><strong>Reevaluar el encargo desde cero</strong><span class="tenue">Se descartan los niveles, los comentarios y la condición mínima que registraste, y se aplican los niveles sugeridos del nuevo archivo. La defensa no cambia.</span></span>
+          </label>
+        </fieldset>
+      <% } else { %>
+        <p class="tenue">Al importar, los niveles sugeridos solo se aplican a los indicadores que aún no has evaluado. Los indicadores que requieren tu criterio quedan sin nivel hasta que tú lo elijas.</p>
+      <% } %>
+      <button class="boton" type="submit"><%= pre ? 'Cargar el nuevo pre-informe' : 'Importar' %></button>
     </form>
     <% if (pre) { %>
       <form method="post" action="/admin/evaluacion/<%= p.id %>/preinforme/quitar" class="quitar-pre" onsubmit="return confirm('¿Quitar el pre-informe? Los niveles ya asignados se mantienen.');">

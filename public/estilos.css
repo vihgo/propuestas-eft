@@ -587,6 +587,14 @@ body:has(.ampliado)::after { content: ""; position: fixed; inset: 0; background:
 .area-codigo { font-family: "Roboto Mono", Consolas, monospace; font-size: 12px; }
 .area-codigo:focus, .nivel-comentario textarea:focus, .pregunta-otra textarea:focus { outline: 2px solid var(--md-primary); outline-offset: -1px; border-color: var(--md-primary); }
 .quitar-pre { margin-top: 8px; }
+.modo-importar { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; min-width: 0; }
+.modo-importar legend { font-size: 14px; font-weight: 500; padding: 0; margin-bottom: 8px; }
+.modo-opcion { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--md-outline-variant); border-radius: var(--md-shape-md); cursor: pointer; font-size: 14px; line-height: 20px; }
+.modo-opcion input { margin-top: 3px; accent-color: var(--md-primary); }
+.modo-opcion > span { display: flex; flex-direction: column; gap: 2px; }
+.modo-opcion:has(input:checked) { border-color: var(--md-primary); background: var(--md-surface-container-low); }
+.modo-reevaluar:has(input:checked) { border-color: var(--md-error); background: var(--md-error-container); color: var(--md-on-error-container); }
+.modo-reevaluar:has(input:checked) .tenue { color: inherit; }
 
 /* Indicadores del encargo */
 .grupo-indicadores { margin: 28px 0 8px; }
@@ -754,6 +762,46 @@ form.no-cumple .grupo-indicadores { opacity: 0.45; }
 .estudiante.excluido .motivo-exclusion, html:not(.js) .motivo-exclusion { display: block; }
 .estudiante.excluido .cuerpo-excluible { display: none; }
 .estudiante.excluido h2 { color: var(--md-on-surface-variant); text-decoration: line-through; }
+
+/* Defensa: un estudiante a la vez */
+.selector-estudiantes {
+  position: sticky; top: 72px; z-index: 5; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: thin;
+  margin: 0 0 16px; padding: 8px; border-radius: var(--md-shape-lg, 16px);
+  background: var(--md-surface-container); box-shadow: var(--md-elev-1);
+}
+.selector-estudiantes[hidden] { display: none; }
+.selector-est {
+  flex: 1 1 0; min-width: 150px; display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 8px;
+  border: 1px solid transparent; border-radius: var(--md-shape-md); background: transparent; color: var(--md-on-surface);
+  font: inherit; text-align: left; cursor: pointer; transition: background 0.15s;
+}
+.selector-est:hover { background: var(--md-surface-container-high); }
+.selector-est:focus-visible { outline: 3px solid var(--md-primary); outline-offset: 1px; }
+.selector-est[aria-selected="true"] { background: var(--md-secondary-container); color: var(--md-on-secondary-container); border-color: var(--md-outline-variant); }
+.selector-avatar {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%;
+  background: var(--md-surface-container-highest, #e1e2e8); color: var(--md-on-surface-variant); font-size: 13px; font-weight: 700; letter-spacing: 0.5px;
+}
+.selector-est[aria-selected="true"] .selector-avatar { background: var(--md-primary); color: var(--md-on-primary); }
+.selector-est.es-completo .selector-avatar { box-shadow: 0 0 0 2px var(--md-success, #146c2e); }
+.selector-est.con-error .selector-avatar { box-shadow: 0 0 0 2px var(--md-error); }
+.selector-texto { display: flex; flex-direction: column; min-width: 0; }
+.selector-nombre { font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.selector-estado { font-size: 12px; line-height: 16px; color: var(--md-on-surface-variant); white-space: nowrap; }
+.selector-est[aria-selected="true"] .selector-estado { color: inherit; }
+.selector-est.es-completo .selector-estado { color: var(--md-success, #146c2e); }
+.selector-est.con-error .selector-estado { color: var(--md-error); }
+.selector-est.es-excluido .selector-nombre { text-decoration: line-through; opacity: 0.7; }
+.un-estudiante .estudiante:not(.activo) { display: none; }
+.estudiante-posicion { font-size: 12px; line-height: 16px; letter-spacing: 0.5px; color: var(--md-on-surface-variant); margin: 0 0 2px; }
+.estudiante-pie { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--md-outline-variant); }
+html:not(.js) .solo-js { display: none; }
+.resumen-estudiantes li.activa a { font-weight: 700; }
+.resumen-estudiantes li.activa { box-shadow: inset 3px 0 0 var(--md-primary); padding-left: 10px; }
+@media (max-width: 600px) {
+  .selector-est { min-width: 132px; }
+  .estudiante-pie .boton { flex: 1 1 auto; }
+}
 .tarjeta-nota.excluida { opacity: 0.75; }
 .tarjeta-nota.excluida h2 { text-decoration: line-through; }
 /* Confianza de las sugerencias del pre-informe */

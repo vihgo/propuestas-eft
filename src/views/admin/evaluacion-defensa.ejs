@@ -7,25 +7,45 @@
   // Commits del estudiante según el pre-informe (por correo o por nombre)
   const autorDe = s => pre && pre.git ? pre.git.autores.find(a => (a.correo && a.correo === s.correo)
     || (a.nombre && normal(s.nombre).split(/\s+/).filter(x => x.length > 2).some(x => normal(a.nombre).includes(x)))) : null;
+  // Nombre corto (primer nombre y primer apellido) e iniciales para el selector
+  const corto = s => { const w = s.nombre.trim().split(/\s+/); return w.length >= 4 ? `${w[0]} ${w[2]}` : w.slice(0, 2).join(' '); };
+  const iniciales = s => corto(s).split(' ').map(w => w[0]).join('').toUpperCase();
+  const total = ev.estudiantes.length;
+  const actualN = Math.min(Math.max(0, Number(actual) || 0), Math.max(0, total - 1));
+  const conError = n => Object.keys(errores).some(k => k.startsWith(`${n}-`));
+  const estadoCorto = rd => rd.excluido ? 'Excluido' : rd.ausente ? 'No se presentó' : rd.completo ? `Completa · ${E.formatoPct(rd.porcentaje)}%` : 'Pendiente';
 %>
 <div class="alerta alerta-info">
   Para cada estudiante: marca el aspecto que le tocó exponer (se evalúa en su exposición) y elige una pregunta para cada uno de los otros dos aspectos. Si prefieres que exponga los tres, elige «Los tres aspectos»: se evalúan en su exposición y las preguntas quedan opcionales. Luego asigna el nivel de logro de los cinco indicadores individuales. La exposición y la participación en Git se evalúan para todos.
   <% if (!pre) { %><br><strong>Aún no importas el pre-informe:</strong> no hay preguntas propuestas, pero puedes escribir las tuyas.<% } %>
 </div>
 
-<form method="post" action="/admin/evaluacion/<%= p.id %>/defensa" class="formulario form-evaluacion" id="form-defensa" novalidate>
+<form method="post" action="/admin/evaluacion/<%= p.id %>/defensa" class="formulario form-evaluacion" id="form-defensa" data-actual="<%= actualN %>" novalidate>
   <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <input type="hidden" name="actual" value="<%= actualN %>" id="estudiante-actual">
   <div class="dos-columnas">
     <div>
+      <div class="selector-estudiantes" role="tablist" aria-label="Estudiante que estás evaluando" hidden>
+        <% ev.estudiantes.forEach((s, n) => { const rd = E.resumenDefensa(ev.defensa.estudiantes[s.correo]); %>
+          <button type="button" role="tab" id="tab-estudiante-<%= n %>" class="selector-est<%= rd.excluido ? ' es-excluido' : rd.completo ? ' es-completo' : '' %><%= conError(n) ? ' con-error' : '' %>" data-ir="<%= n %>" aria-controls="estudiante-<%= n %>" aria-selected="<%= n === actualN %>" tabindex="<%= n === actualN ? 0 : -1 %>" title="<%= s.nombre %>">
+            <span class="selector-avatar" aria-hidden="true"><%= iniciales(s) %></span>
+            <span class="selector-texto">
+              <span class="selector-nombre"><%= corto(s) %></span>
+              <span class="selector-estado" data-salida="sel-<%= n %>"><%= conError(n) ? 'Revisa los campos' : estadoCorto(rd) %></span>
+            </span>
+          </button>
+        <% }) %>
+      </div>
       <% ev.estudiantes.forEach((s, n) => {
            const est = ev.defensa.estudiantes[s.correo];
            const rd = E.resumenDefensa(est);
            const autor = autorDe(s);
            const otros = ev.estudiantes.filter((o, k) => k !== n);
       %>
-        <section class="tarjeta estudiante<%= est.asistio ? '' : ' ausente' %><%= est.excluido ? ' excluido' : '' %>" id="estudiante-<%= n %>" data-n="<%= n %>" data-nombre="<%= s.nombre.split(/\s+/)[0] %>">
+        <section class="tarjeta estudiante<%= est.asistio ? '' : ' ausente' %><%= est.excluido ? ' excluido' : '' %><%= n === actualN ? ' activo' : '' %>" id="estudiante-<%= n %>" data-n="<%= n %>" data-nombre="<%= s.nombre.split(/\s+/)[0] %>" role="tabpanel" aria-labelledby="tab-estudiante-<%= n %>">
           <header class="estudiante-cabecera">
             <div>
+              <p class="estudiante-posicion">Estudiante <%= n + 1 %> de <%= total %></p>
               <h2><%= s.nombre %></h2>
               <p class="tenue"><%= s.correo %></p>
             </div>
@@ -127,6 +147,15 @@
 
           <%- include('../partials/campo', { nombre: `est[${n}][comentario]`, etiqueta: `Retroalimentación para ${s.nombre.split(/\s+/)[0]}`, tipo: 'textarea', filas: 4, max: 3000, valor: est.comentario, ayuda: 'Aparece en su correo, sobre el detalle de la defensa.' }) %>
           </div>
+
+          <footer class="estudiante-pie">
+            <% if (n > 0) { %><button type="button" class="boton boton-texto solo-js" data-ir="<%= n - 1 %>">← <%= ev.estudiantes[n - 1].nombre.split(/\s+/)[0] %></button><% } else { %><span></span><% } %>
+            <% if (n < total - 1) { %>
+              <button type="submit" class="boton boton-tonal" name="siguiente" value="<%= n + 1 %>">Guardar y seguir con <%= ev.estudiantes[n + 1].nombre.split(/\s+/)[0] %> →</button>
+            <% } else { %>
+              <button type="submit" class="boton" name="siguiente" value="<%= n %>">Guardar la defensa</button>
+            <% } %>
+          </footer>
         </section>
       <% }) %>
     </div>
@@ -137,8 +166,8 @@
         <p class="tenue">Logro de cada estudiante en los indicadores individuales (<%= E.PESO_DEFENSA %>% de la nota).</p>
         <ul class="resumen-estudiantes">
           <% ev.estudiantes.forEach((s, n) => { const rd = E.resumenDefensa(ev.defensa.estudiantes[s.correo]); %>
-            <li>
-              <a href="#estudiante-<%= n %>"><%= s.nombre %></a>
+            <li class="<%= n === actualN ? 'activa' : '' %>" data-fila="<%= n %>">
+              <a href="#estudiante-<%= n %>" data-ir="<%= n %>"><%= s.nombre %></a>
               <span class="cifra-media"><span data-salida="pct-<%= n %>"><%= rd.excluido ? 'Excluido' : E.formatoPct(rd.porcentaje) + '%' %></span></span>
             </li>
           <% }) %>
@@ -146,7 +175,7 @@
         <% if (errores.todos) { %><div class="alerta alerta-error"><%= errores.todos %></div>
         <% } else if (Object.keys(errores).length) { %><div class="alerta alerta-error">Revisa los campos marcados en rojo.</div><% } %>
         <button class="boton boton-ancho" type="submit">Guardar la defensa</button>
-        <p class="tenue nota-guardar">Guarda después de cada estudiante para no perder lo registrado.</p>
+        <p class="tenue nota-guardar">Al guardar se registran todos los estudiantes y vuelves al que estabas evaluando.</p>
       </section>
     </aside>
   </div>

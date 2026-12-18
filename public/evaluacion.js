@@ -20,6 +20,14 @@
     });
   });
 
+  // Reevaluar el encargo descarta lo registrado: se confirma antes de enviar
+  document.querySelectorAll('.form-importar').forEach(function (f) {
+    f.addEventListener('submit', function (e) {
+      var m = f.querySelector('input[name=modo]:checked');
+      if (m && m.value === 'reevaluar' && !window.confirm('Se descartarán los niveles, comentarios y la condición mínima que registraste en el encargo, y se aplicarán los del nuevo pre-informe. La defensa no cambia. ¿Continuar?')) e.preventDefault();
+    });
+  });
+
   // ---------------------------------------------------------------- selector de nivel
   /** Logro elegido en un selector (número entre 0 y 100) o null. */
   function logroDe(bloque) {
@@ -137,6 +145,16 @@
         chip.textContent = excluido ? 'Excluido' : completo ? 'Completa' : 'Pendiente';
         chip.className = 'chip-ind ' + (completo && !excluido ? 'chip-ind-listo' : 'chip-ind-pendiente');
       }
+      var tab = document.getElementById('tab-estudiante-' + n);
+      if (tab) {
+        // Mientras tenga errores del último guardado, el selector lo sigue avisando
+        if (!tab.classList.contains('con-error')) {
+          tab.querySelector('[data-salida="sel-' + n + '"]').textContent = excluido ? 'Excluido' : ausente ? 'No se presentó'
+            : completo ? 'Completa · ' + fmt(total / 60 * 100) + '%' : 'Pendiente';
+        }
+        tab.classList.toggle('es-completo', completo && !excluido);
+        tab.classList.toggle('es-excluido', excluido);
+      }
     });
     // Marca las preguntas que ya usaste con otro integrante para no repetirlas
     secs.forEach(function (sec) {
@@ -158,6 +176,8 @@
     estudiantes().forEach(function (sec) {
       aplicarAspecto(sec);
       sec.addEventListener('change', function (e) {
+        var tab = document.getElementById('tab-estudiante-' + sec.dataset.n);
+        if (tab) tab.classList.remove('con-error');
         if (e.target.closest('.aspecto') || e.target.classList.contains('marca-ausente') || e.target.classList.contains('marca-excluir')) aplicarAspecto(sec);
         if (e.target.closest('.pregunta-otra') && e.target.type === 'radio') {
           var t = e.target.closest('.pregunta-otra').querySelector('textarea');
@@ -172,6 +192,59 @@
           recalcular();
         });
       });
+    });
+  }
+
+  // ---------------------------------------------------------------- un estudiante a la vez
+  if (formDefensa && formDefensa.querySelector('.selector-estudiantes')) {
+    var selector = formDefensa.querySelector('.selector-estudiantes');
+    var tabs = Array.prototype.slice.call(selector.querySelectorAll('[role=tab]'));
+    var campoActual = document.getElementById('estudiante-actual');
+    var barra = document.querySelector('.barra');
+
+    function seleccionar(n, opciones) {
+      opciones = opciones || {};
+      n = Math.max(0, Math.min(tabs.length - 1, n));
+      estudiantes().forEach(function (sec) { sec.classList.toggle('activo', Number(sec.dataset.n) === n); });
+      tabs.forEach(function (t, k) {
+        t.setAttribute('aria-selected', String(k === n));
+        t.tabIndex = k === n ? 0 : -1;
+      });
+      formDefensa.querySelectorAll('.resumen-estudiantes li').forEach(function (li) { li.classList.toggle('activa', Number(li.dataset.fila) === n); });
+      campoActual.value = n;
+      try {
+        var u = new URL(location.href);
+        u.searchParams.set('e', n);
+        u.hash = '';
+        history.replaceState(null, '', u);
+      } catch (e) { /* sin History API: no pasa nada */ }
+      if (opciones.enfocar) tabs[n].focus();
+      // Si bajaste en la ficha anterior, vuelve al inicio del estudiante elegido
+      var tope = (barra ? barra.offsetHeight : 0) + 8;
+      var y = selector.parentNode.getBoundingClientRect().top;
+      if (opciones.desplazar !== false && y < tope) window.scrollBy({ top: y - tope, behavior: 'auto' });
+    }
+
+    formDefensa.classList.add('un-estudiante');
+    selector.hidden = false;
+    var inicial = Number(formDefensa.dataset.actual) || 0;
+    var m = /^#estudiante-(\d+)$/.exec(location.hash);
+    if (m) inicial = Number(m[1]);
+    seleccionar(inicial, { desplazar: false });
+
+    formDefensa.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-ir]');
+      if (!b) return;
+      e.preventDefault();
+      seleccionar(Number(b.dataset.ir), { enfocar: b.getAttribute('role') === 'tab' });
+    });
+    selector.addEventListener('keydown', function (e) {
+      var k = tabs.indexOf(document.activeElement);
+      if (k < 0) return;
+      var destino = { ArrowRight: k + 1, ArrowLeft: k - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (destino == null) return;
+      e.preventDefault();
+      seleccionar((destino + tabs.length) % tabs.length, { enfocar: true });
     });
   }
 
