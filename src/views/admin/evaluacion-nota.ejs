@@ -37,7 +37,7 @@
         <thead><tr><th>Parte</th><th>Logro</th><th>Puntos</th></tr></thead>
         <tbody>
           <tr>
-            <td>Encargo grupal <span class="tenue">(<%= E.PESO_ENCARGO %>%)</span></td>
+            <td><%= r.individual ? 'Encargo individual' : 'Encargo grupal' %> <span class="tenue">(<%= E.PESO_ENCARGO %>%)</span><% if (r.individual) { %><div class="tenue">Se separó del grupo: se evaluó su propia entrega</div><% } %></td>
             <td><%= r.encargo.noCumple ? 'No cumple la condición' : r.encargo.completo ? E.formatoPct(r.encargo.porcentaje) + '%' : 'Incompleto' %></td>
             <td><%= E.formatoPct(r.encargo.puntos) %> / <%= E.PESO_ENCARGO %></td>
           </tr>
@@ -54,8 +54,8 @@
         <div class="alerta alerta-aviso">
           Falta completar:
           <ul class="alerta-lista">
-            <% if (r.encargo.sinCondicion) { %><li><a href="/admin/evaluacion/<%= p.id %>/encargo#condicion">la condición de evaluación del encargo</a></li><% } %>
-            <% if (!r.encargo.noCumple && r.encargo.pendientes.length) { %><li><a href="/admin/evaluacion/<%= p.id %>/encargo"><%= r.encargo.pendientes.length %> indicadores del encargo</a></li><% } %>
+            <% if (r.encargo.sinCondicion) { %><li><a href="/admin/evaluacion/<%= p.id %><%= r.individual ? '/individual/' + n : '' %>/encargo#condicion">la condición de evaluación del encargo</a></li><% } %>
+            <% if (!r.encargo.noCumple && r.encargo.pendientes.length) { %><li><a href="/admin/evaluacion/<%= p.id %><%= r.individual ? '/individual/' + n : '' %>/encargo"><%= r.encargo.pendientes.length %> indicadores del encargo<%= r.individual ? ' individual' : '' %></a></li><% } %>
             <% r.defensa.faltan.forEach(f => { %><li><a href="/admin/evaluacion/<%= p.id %>/defensa#estudiante-<%= n %>"><%= f %></a></li><% }) %>
           </ul>
         </div>

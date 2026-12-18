@@ -116,6 +116,8 @@ function validarPreinforme(entrada, propuesta) {
   if (propuesta && codigo && codigo !== propuesta.codigo) {
     errores.push(`El pre-informe corresponde al código ${codigo}, pero esta propuesta es ${propuesta.codigo}.`);
   }
+  // Entrega individual de un integrante que se separó del grupo (correo del estudiante)
+  const integrante = texto(j.integrante, 160).toLowerCase();
 
   const indicadores = {};
   (Array.isArray(j.indicadores) ? j.indicadores : []).forEach(x => {
@@ -165,6 +167,7 @@ function validarPreinforme(entrada, propuesta) {
     avisos,
     preinforme: {
       codigo: codigo || (propuesta && propuesta.codigo),
+      integrante,
       proyecto: texto(j.proyecto, 160),
       fecha: texto(j.fecha, 30),
       repositorio: texto(j.repositorio, 300),
@@ -252,12 +255,25 @@ function resumenDefensa(est) {
   return { puntos, porcentaje: (puntos / PESO_DEFENSA) * 100, completo: !faltan.length, ausente: false, faltan };
 }
 
+/**
+ * Encargo con el que se evalúa a un estudiante: el del grupo o, si se separó del grupo,
+ * el de su entrega individual (con su propio pre-informe).
+ */
+function encargoDe(ev, correo) {
+  const ind = ev.individuales && ev.individuales[correo];
+  return ind
+    ? { encargo: ind.encargo, preinforme: ind.preinforme, individual: true, motivo: ind.motivo }
+    : { encargo: ev.encargo, preinforme: ev.preinforme, individual: false, motivo: '' };
+}
+
 /** Resultado final de un estudiante. */
 function resultadoEstudiante(ev, correo) {
-  const re = resumenEncargo(ev.encargo, ev.preinforme);
+  const ctx = encargoDe(ev, correo);
+  const re = resumenEncargo(ctx.encargo, ctx.preinforme);
   const rd = resumenDefensa(ev.defensa.estudiantes[correo]);
   const total = re.puntos + rd.puntos;
   return {
+    individual: ctx.individual,
     encargo: re, defensa: rd, total,
     completo: re.completo && rd.completo,
     nota: re.noCumple ? 1 : nota(total),
@@ -284,8 +300,23 @@ function armar(fila, p) {
     ev.defensa.estudiantes[s.correo] = { ...vacioEstudiante(), ...(ev.defensa.estudiantes[s.correo] || {}) };
     s.excluido = Boolean(ev.defensa.estudiantes[s.correo].excluido);
   });
+  // Integrantes que se separaron del grupo: su encargo se evalúa con su propia entrega
+  const individuales = leerJson(fila && fila.individuales) || {};
+  ev.individuales = {};
+  ev.estudiantes.forEach(s => {
+    const ind = individuales[s.correo];
+    if (ind) {
+      ev.individuales[s.correo] = {
+        motivo: ind.motivo || '', desde: ind.desde || null, preinforme: ind.preinforme || null,
+        encargo: { ...vacioEncargo(), ...(ind.encargo || {}) },
+      };
+    }
+    s.separado = Boolean(ev.individuales[s.correo]);
+  });
   // Estudiantes que reciben nota (los excluidos no se evalúan ni reciben correo)
   ev.activos = ev.estudiantes.filter(s => !s.excluido);
+  // A quiénes se aplica el encargo del grupo
+  ev.enGrupo = ev.activos.filter(s => !s.separado);
   return ev;
 }
 
@@ -313,6 +344,6 @@ async function guardar(propuestaId, campos) {
 module.exports = {
   CONFIANZAS, PAUTA, NIVELES, GRUPOS, ASPECTOS, INDICADORES_ASPECTO, TODOS, aspectoValido, indicadoresExpuestos, textoAspecto, ENCARGO, DEFENSA, PESO_ENCARGO, PESO_DEFENSA, EXIGENCIA, porCodigo,
   nota, formatoNota, formatoPct, nivelDe, descripcionNivel, leerLogro, esLibre,
-  validarPreinforme, resumenEncargo, resumenDefensa, resultadoEstudiante, indicadoresConPregunta,
+  validarPreinforme, resumenEncargo, resumenDefensa, resultadoEstudiante, encargoDe, indicadoresConPregunta,
   vacioEncargo, vacioEstudiante, leer, leerVarias, guardar, correoDe,
 };

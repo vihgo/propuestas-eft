@@ -1,12 +1,13 @@
 <%- include('../partials/cabecera', { tituloPagina: 'Defensa · ' + p.nombre_proyecto, esAdmin: true, claseBody: 'admin evaluacion' }) %>
 <%- include('evaluacion-cabecera') %>
 <%
+  // Cada estudiante usa el pre-informe de su encargo: el del grupo o, si se separó, el de su entrega individual
+  const preDe = s => E.encargoDe(ev, s.correo).preinforme;
   const pre = ev.preinforme;
-  const preguntas = (pre && pre.preguntas) || [];
   const normal = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  // Commits del estudiante según el pre-informe (por correo o por nombre)
-  const autorDe = s => pre && pre.git ? pre.git.autores.find(a => (a.correo && a.correo === s.correo)
-    || (a.nombre && normal(s.nombre).split(/\s+/).filter(x => x.length > 2).some(x => normal(a.nombre).includes(x)))) : null;
+  // Commits del estudiante según su pre-informe (por correo o por nombre)
+  const autorDe = s => { const pr = preDe(s); return pr && pr.git ? pr.git.autores.find(a => (a.correo && a.correo === s.correo)
+    || (a.nombre && normal(s.nombre).split(/\s+/).filter(x => x.length > 2).some(x => normal(a.nombre).includes(x)))) : null; };
   // Nombre corto (primer nombre y primer apellido) e iniciales para el selector
   const corto = s => { const w = s.nombre.trim().split(/\s+/); return w.length >= 4 ? `${w[0]} ${w[2]}` : w.slice(0, 2).join(' '); };
   const iniciales = s => corto(s).split(' ').map(w => w[0]).join('').toUpperCase();
@@ -18,6 +19,7 @@
 <div class="alerta alerta-info">
   Para cada estudiante: marca el aspecto que le tocó exponer (se evalúa en su exposición) y elige una pregunta para cada uno de los otros dos aspectos. Si prefieres que exponga los tres, elige «Los tres aspectos»: se evalúan en su exposición y las preguntas quedan opcionales. Luego asigna el nivel de logro de los cinco indicadores individuales. La exposición y la participación en Git se evalúan para todos.
   <% if (!pre) { %><br><strong>Aún no importas el pre-informe:</strong> no hay preguntas propuestas, pero puedes escribir las tuyas.<% } %>
+  <% ev.estudiantes.filter(s => s.separado).forEach(s => { %><br><strong><%= s.nombre %></strong> se separó del grupo: sus preguntas vienen del pre-informe de su entrega individual<%= preDe(s) ? '' : ' (aún no lo importas)' %>.<% }) %>
 </div>
 
 <form method="post" action="/admin/evaluacion/<%= p.id %>/defensa" class="formulario form-evaluacion" id="form-defensa" data-actual="<%= actualN %>" novalidate>
@@ -40,9 +42,13 @@
            const est = ev.defensa.estudiantes[s.correo];
            const rd = E.resumenDefensa(est);
            const autor = autorDe(s);
-           const otros = ev.estudiantes.filter((o, k) => k !== n);
+           const preS = preDe(s);
+           const preguntas = (preS && preS.preguntas) || [];
+           const fuente = s.separado ? 'ind-' + n : 'grupo';
+           // Solo se comparan las preguntas con quienes usan el mismo pre-informe
+           const otros = ev.estudiantes.filter((o, k) => k !== n && (o.separado ? 'ind-' + k : 'grupo') === fuente);
       %>
-        <section class="tarjeta estudiante<%= est.asistio ? '' : ' ausente' %><%= est.excluido ? ' excluido' : '' %><%= n === actualN ? ' activo' : '' %>" id="estudiante-<%= n %>" data-n="<%= n %>" data-nombre="<%= s.nombre.split(/\s+/)[0] %>" role="tabpanel" aria-labelledby="tab-estudiante-<%= n %>">
+        <section class="tarjeta estudiante<%= est.asistio ? '' : ' ausente' %><%= est.excluido ? ' excluido' : '' %><%= n === actualN ? ' activo' : '' %>" id="estudiante-<%= n %>" data-n="<%= n %>" data-nombre="<%= s.nombre.split(/\s+/)[0] %>" data-fuente="<%= fuente %>" role="tabpanel" aria-labelledby="tab-estudiante-<%= n %>">
           <header class="estudiante-cabecera">
             <div>
               <p class="estudiante-posicion">Estudiante <%= n + 1 %> de <%= total %></p>
@@ -104,7 +110,7 @@
                 <% if (i.codigo === '3.6.2') { %>
                   <p class="evidencia-git tenue">
                     <% if (autor) { %>Según el pre-informe: <strong><%= autor.commits %> commits</strong> de «<%= autor.nombre %>»<%= autor.primer ? ` entre ${autor.primer} y ${autor.ultimo || autor.primer}` : '' %>.
-                    <% } else if (pre && pre.git && pre.git.autores.length) { %><strong>El pre-informe no encontró commits de este estudiante.</strong> Revisa si usó otra cuenta.
+                    <% } else if (preS && preS.git && preS.git.autores.length) { %><strong>El pre-informe no encontró commits de este estudiante.</strong> Revisa si usó otra cuenta.
                     <% } else { %>Revisa sus commits en el repositorio y pregúntale por el flujo de ramas.<% } %>
                   </p>
                 <% } %>

@@ -53,12 +53,13 @@ module.exports = function rutasEvaluacion(app, { pool, buscarPorId, soloDocente,
       const ev = evs.get(p.id);
       const re = E.resumenEncargo(ev.encargo, ev.preinforme);
       const estudiantes = ev.activos.map(s => ({ ...s, r: E.resultadoEstudiante(ev, s.correo) }));
-      return { p, ev, re, estudiantes, defensas: estudiantes.filter(s => s.r.defensa.completo).length, enviado: enviados.get(p.id) || null };
+      const individuales = ev.activos.filter(s => s.separado).map(s => ({ s, re: E.resumenEncargo(ev.individuales[s.correo].encargo, ev.individuales[s.correo].preinforme), pre: Boolean(ev.individuales[s.correo].preinforme) }));
+      return { p, ev, re, estudiantes, individuales, defensas: estudiantes.filter(s => s.r.defensa.completo).length, enviado: enviados.get(p.id) || null };
     });
     const resumen = {
       total: filasVista.length,
       preinforme: filasVista.filter(f => f.ev.preinforme).length,
-      encargo: filasVista.filter(f => f.re.completo || f.re.noCumple).length,
+      encargo: filasVista.filter(f => (f.re.completo || f.re.noCumple) && f.individuales.every(i => i.re.completo || i.re.noCumple)).length,
       defensa: filasVista.filter(f => f.estudiantes.length && f.defensas === f.estudiantes.length).length,
       enviadas: filasVista.filter(f => f.enviado).length,
     };
@@ -71,14 +72,14 @@ module.exports = function rutasEvaluacion(app, { pool, buscarPorId, soloDocente,
     const evs = await E.leerVarias(propuestas);
     const celda = v => '"' + String(v == null ? '' : v).replace(/"/g, '""').replace(/\r?\n/g, ' ') + '"';
     const num = v => (v == null ? '' : String(Math.round(v * 10) / 10).replace('.', ','));
-    const cab = ['Sección', 'Código', 'Proyecto', 'Estudiante', 'Correo', 'Encargo (% logro)', 'Defensa (% logro)', 'Aspecto expuesto', 'Logro total (%)', 'Nota', 'Estado'];
+    const cab = ['Sección', 'Código', 'Proyecto', 'Estudiante', 'Correo', 'Encargo', 'Encargo (% logro)', 'Defensa (% logro)', 'Aspecto expuesto', 'Logro total (%)', 'Nota', 'Estado'];
     const lineas = [cab.map(celda).join(';')];
     propuestas.forEach(p => {
       const ev = evs.get(p.id);
       ev.activos.forEach(s => {
         const r = E.resultadoEstudiante(ev, s.correo);
         const est = ev.defensa.estudiantes[s.correo];
-        lineas.push([p.seccion, p.codigo, p.nombre_proyecto, s.nombre, s.correo,
+        lineas.push([p.seccion, p.codigo, p.nombre_proyecto, s.nombre, s.correo, r.individual ? 'Individual (se separó del grupo)' : 'Grupal',
           num(r.encargo.porcentaje), num(r.defensa.porcentaje), r.defensa.ausente ? 'No se presentó' : E.textoAspecto(est.aspecto, true),
           num(r.total), r.completo ? E.formatoNota(r.nota) : '', r.completo ? 'Completa' : 'Pendiente'].map(celda).join(';'));
       });
@@ -91,33 +92,86 @@ module.exports = function rutasEvaluacion(app, { pool, buscarPorId, soloDocente,
   app.get('/admin/evaluacion/:id', soloDocente, (req, res) => res.redirect(`/admin/evaluacion/${parseInt(req.params.id, 10) || 0}/encargo`));
 
   // ------------------------------------------------------------------ encargo
-  function vistaEncargo(res, req, { p, ev }, extra = {}) {
+  // El encargo puede ser el del grupo o el individual de un integrante que se separó del grupo
+  // (rutas /individual/:n/...). Ambos usan la misma vista y las mismas reglas.
+  const RUTA = '/admin/evaluacion/:id';
+  const RUTA_IND = '/admin/evaluacion/:id/individual/:n';
+
+  /** Contexto del encargo pedido: grupo o integrante separado. Responde 404 si no existe. */
+  function contexto(x, req, res) {
+    const base = `/admin/evaluacion/${x.p.id}`;
+    if (req.params.n == null) {
+      return { individual: false, base, pre: x.ev.preinforme, enc: x.ev.encargo, estudiantes: x.ev.enGrupo };
+    }
+    const n = parseInt(req.params.n, 10);
+    const s = x.ev.estudiantes[n];
+    const ind = s && x.ev.individuales[s.correo];
+    if (!ind) {
+      res.status(404).render('error', { mensaje: 'Ese integrante no tiene un encargo individual.' });
+      return null;
+    }
+    return { individual: true, n, s, motivo: ind.motivo, base: `${base}/individual/${n}`, pre: ind.preinforme, enc: ind.encargo, estudiantes: [s] };
+  }
+
+  /** Guarda el pre-informe y/o el encargo en el lugar que corresponde al contexto. */
+  async function guardarEncargo(x, ctx, { preinforme, encargo, defensa }) {
+    const campos = {};
+    if (ctx.individual) {
+      const ind = x.ev.individuales[ctx.s.correo];
+      if (preinforme !== undefined) ind.preinforme = preinforme;
+      if (encargo !== undefined) ind.encargo = encargo;
+      campos.individuales = x.ev.individuales;
+    } else {
+      if (preinforme !== undefined) campos.preinforme = preinforme;
+      if (encargo !== undefined) campos.encargo = encargo;
+    }
+    if (defensa) campos.defensa = defensa;
+    await E.guardar(x.p.id, campos);
+  }
+
+  function vistaEncargo(res, req, x, ctx, extra = {}) {
     res.render('admin/evaluacion-encargo', {
-      p, ev, re: E.resumenEncargo(ev.encargo, ev.preinforme), tab: 'encargo',
-      aviso: null, errores: {}, erroresPre: null, csrf: req.session.csrf, ...extra,
+      p: x.p, ev: x.ev, ctx, re: E.resumenEncargo(x.ev.encargo, x.ev.preinforme), reCtx: E.resumenEncargo(ctx.enc, ctx.pre), tab: 'encargo',
+      aviso: null, errores: {}, erroresPre: null, erroresSeparar: null, csrf: req.session.csrf, ...extra,
     });
   }
 
-  app.get('/admin/evaluacion/:id/encargo', soloDocente, enrutar(async (req, res) => {
+  app.get([`${RUTA}/encargo`, `${RUTA_IND}/encargo`], soloDocente, enrutar(async (req, res) => {
     const x = await cargar(req, res);
     if (!x) return;
-    vistaEncargo(res, req, x, { aviso: tomarAviso(req) });
+    const ctx = contexto(x, req, res);
+    if (!ctx) return;
+    vistaEncargo(res, req, x, ctx, { aviso: tomarAviso(req) });
   }));
 
-  app.post('/admin/evaluacion/:id/preinforme', soloDocente, verificarCsrf, enrutar(async (req, res) => {
+  app.post([`${RUTA}/preinforme`, `${RUTA_IND}/preinforme`], soloDocente, verificarCsrf, enrutar(async (req, res) => {
     const x = await cargar(req, res);
     if (!x) return;
+    const ctx = contexto(x, req, res);
+    if (!ctx) return;
     const { p, ev } = x;
     const contenido = String(req.body.contenido || '').trim();
-    if (!contenido) return vistaEncargo(res.status(422), req, x, { erroresPre: ['Elige el archivo del pre-informe o pega su contenido.'] });
+    if (!contenido) return vistaEncargo(res.status(422), req, x, ctx, { erroresPre: ['Elige el archivo del pre-informe o pega su contenido.'] });
     const { preinforme, errores, avisos } = E.validarPreinforme(contenido, p);
-    if (errores.length) return vistaEncargo(res.status(422), req, x, { erroresPre: errores });
+    // Un pre-informe de entrega individual no debe quedar en el encargo del grupo, ni al revés
+    if (!errores.length && preinforme.integrante && !ctx.individual) {
+      const dueno = ev.estudiantes.find(s => s.correo === preinforme.integrante);
+      errores.push(`Este pre-informe es de la entrega individual de ${dueno ? dueno.nombre : preinforme.integrante}. `
+        + (dueno && dueno.separado ? 'Impórtalo en su encargo individual.' : 'Primero indica que ese integrante se separó del grupo (al final de esta página) y luego impórtalo en su encargo individual.'));
+    }
+    if (!errores.length && preinforme.integrante && ctx.individual && preinforme.integrante !== ctx.s.correo) {
+      const otro = ev.estudiantes.find(s => s.correo === preinforme.integrante);
+      if (otro) errores.push(`Este pre-informe es de otro integrante (${otro.nombre}), no de ${ctx.s.nombre}.`);
+      // Correo distinto al de la propuesta (por ejemplo, el de su cuenta de GitHub): se acepta con aviso
+      else avisos.push(`El pre-informe identifica a la estudiante o al estudiante como ${preinforme.integrante}; en la propuesta figura como ${ctx.s.correo}. Confirma que es la entrega de ${ctx.s.nombre}.`);
+    }
+    if (errores.length) return vistaEncargo(res.status(422), req, x, ctx, { erroresPre: errores });
 
     // El pre-informe sugiere; nunca reemplaza lo que ya evaluaste,
     // salvo que pidas reevaluar el encargo desde cero con el nuevo archivo.
-    const reemplaza = !!ev.preinforme;
+    const reemplaza = !!ctx.pre;
     const reevaluar = reemplaza && req.body.modo === 'reevaluar';
-    const enc = reevaluar ? E.vacioEncargo() : ev.encargo;
+    const enc = reevaluar ? E.vacioEncargo() : ctx.enc;
     let aplicados = 0;
     E.ENCARGO.forEach(i => {
       const s = preinforme.indicadores[i.codigo];
@@ -136,10 +190,12 @@ module.exports = function rutasEvaluacion(app, { pool, buscarPorId, soloDocente,
     }
     // Las preguntas de la defensa que venían del pre-informe anterior se conservan como texto:
     // si el nuevo archivo trae otras preguntas, ya no apuntan al mismo índice.
+    // Solo se tocan los estudiantes que usan este pre-informe.
     let defensa = null;
     if (reemplaza) {
-      Object.values(ev.defensa.estudiantes || {}).forEach(est => {
-        Object.entries(est.preguntas || {}).forEach(([c, q]) => {
+      ctx.estudiantes.forEach(s => {
+        const est = ev.defensa.estudiantes[s.correo];
+        Object.entries((est && est.preguntas) || {}).forEach(([c, q]) => {
           const nueva = preinforme.preguntas[q.indice];
           if (q.origen === 'propuesta' && !(nueva && nueva.indicador === c && nueva.pregunta === q.texto)) {
             est.preguntas[c] = { texto: q.texto, origen: 'docente' };
@@ -148,7 +204,7 @@ module.exports = function rutasEvaluacion(app, { pool, buscarPorId, soloDocente,
         });
       });
     }
-    await E.guardar(p.id, defensa ? { preinforme, encargo: enc, defensa } : { preinforme, encargo: enc });
+    await guardarEncargo(x, ctx, { preinforme, encargo: enc, defensa });
     const criterio = E.ENCARGO.filter(i => preinforme.indicadores[i.codigo] && preinforme.indicadores[i.codigo].requiere_docente).length;
     const detalles = [...avisos];
     if (reevaluar) {
@@ -166,21 +222,24 @@ module.exports = function rutasEvaluacion(app, { pool, buscarPorId, soloDocente,
           : `Pre-informe importado. Se aplicaron ${aplicados} niveles sugeridos${cola}`,
       detalles,
     };
-    res.redirect(`/admin/evaluacion/${p.id}/encargo`);
+    res.redirect(`${ctx.base}/encargo`);
   }));
 
-  app.post('/admin/evaluacion/:id/preinforme/quitar', soloDocente, verificarCsrf, enrutar(async (req, res) => {
+  app.post([`${RUTA}/preinforme/quitar`, `${RUTA_IND}/preinforme/quitar`], soloDocente, verificarCsrf, enrutar(async (req, res) => {
     const x = await cargar(req, res);
     if (!x) return;
-    await E.guardar(x.p.id, { preinforme: null });
+    const ctx = contexto(x, req, res);
+    if (!ctx) return;
+    await guardarEncargo(x, ctx, { preinforme: null });
     req.session.aviso = { tipo: 'info', texto: 'Se quitó el pre-informe. Los niveles que ya estaban asignados se mantienen.' };
-    res.redirect(`/admin/evaluacion/${x.p.id}/encargo`);
+    res.redirect(`${ctx.base}/encargo`);
   }));
 
-  app.post('/admin/evaluacion/:id/encargo', soloDocente, verificarCsrf, enrutar(async (req, res) => {
+  app.post([`${RUTA}/encargo`, `${RUTA_IND}/encargo`], soloDocente, verificarCsrf, enrutar(async (req, res) => {
     const x = await cargar(req, res);
     if (!x) return;
-    const { p, ev } = x;
+    const ctx = contexto(x, req, res);
+    if (!ctx) return;
     const b = req.body;
     const enc = {
       condicion: ['cumple', 'no_cumple'].includes(b.condicion) ? b.condicion : null,
@@ -199,31 +258,81 @@ module.exports = function rutasEvaluacion(app, { pool, buscarPorId, soloDocente,
       else if (libre && !comentario) errores[i.codigo] = 'Si asignas un porcentaje distinto a los niveles de la pauta, explica el motivo en el comentario.';
       if (error) enc.indicadores[i.codigo].otro = d.otro;
     });
-    if (enc.condicion === 'no_cumple' && !enc.condicion_detalle) errores.condicion = 'Explica por qué no se cumple la condición: el equipo lo leerá en el correo.';
-    if (Object.keys(errores).length) {
-      ev.encargo = enc;
-      return vistaEncargo(res.status(422), req, { p, ev }, { errores });
+    if (enc.condicion === 'no_cumple' && !enc.condicion_detalle) {
+      errores.condicion = ctx.individual ? 'Explica por qué no se cumple la condición: el estudiante lo leerá en el correo.' : 'Explica por qué no se cumple la condición: el equipo lo leerá en el correo.';
     }
-    await E.guardar(p.id, { encargo: enc });
-    const re = E.resumenEncargo(enc, ev.preinforme);
+    if (Object.keys(errores).length) {
+      ctx.enc = enc;
+      return vistaEncargo(res.status(422), req, x, ctx, { errores });
+    }
+    await guardarEncargo(x, ctx, { encargo: enc });
+    const re = E.resumenEncargo(enc, ctx.pre);
+    const quien = ctx.individual ? `de ${ctx.s.nombre.split(/\s+/)[0]}` : 'del grupo';
     req.session.aviso = {
       tipo: 'exito',
-      texto: re.noCumple ? 'Encargo guardado: no cumple la condición de evaluación (nota mínima para el equipo).'
-        : re.completo ? `Encargo guardado y completo: ${E.formatoPct(re.porcentaje)}% de logro (${E.formatoPct(re.puntos)} de ${E.PESO_ENCARGO} puntos).`
-          : `Encargo guardado. Faltan ${re.pendientes.length} indicadores${re.sinCondicion ? ' y confirmar la condición de evaluación' : ''}.`,
+      texto: re.noCumple ? `Encargo ${quien} guardado: no cumple la condición de evaluación (nota mínima${ctx.individual ? '' : ' para el equipo'}).`
+        : re.completo ? `Encargo ${quien} guardado y completo: ${E.formatoPct(re.porcentaje)}% de logro (${E.formatoPct(re.puntos)} de ${E.PESO_ENCARGO} puntos).`
+          : `Encargo ${quien} guardado. Faltan ${re.pendientes.length} indicadores${re.sinCondicion ? ' y confirmar la condición de evaluación' : ''}.`,
     };
-    res.redirect(`/admin/evaluacion/${p.id}/encargo`);
+    res.redirect(`${ctx.base}/encargo`);
   }));
 
   // Imagen de una captura de la interfaz incluida en el pre-informe
-  app.get('/admin/evaluacion/:id/captura/:n', soloDocente, enrutar(async (req, res) => {
+  app.get([`${RUTA}/captura/:k`, `${RUTA_IND}/captura/:k`], soloDocente, enrutar(async (req, res) => {
     const x = await cargar(req, res);
     if (!x) return;
-    const c = x.ev.preinforme && x.ev.preinforme.capturas && x.ev.preinforme.capturas[parseInt(req.params.n, 10)];
+    const ctx = contexto(x, req, res);
+    if (!ctx) return;
+    const c = ctx.pre && ctx.pre.capturas && ctx.pre.capturas[parseInt(req.params.k, 10)];
     if (!c) return res.status(404).render('error', { mensaje: 'La captura no existe.' });
     res.set('Content-Type', c.tipo);
     res.set('Cache-Control', 'private, max-age=3600');
     res.send(Buffer.from(c.datos, 'base64'));
+  }));
+
+  // ------------------------------------------------------------------ integrante separado del grupo
+  // Su encargo se evalúa con su propia entrega (pre-informe y niveles propios); la defensa no cambia.
+  app.post(`${RUTA}/separar`, soloDocente, verificarCsrf, enrutar(async (req, res) => {
+    const x = await cargar(req, res);
+    if (!x) return;
+    const { p, ev } = x;
+    const n = parseInt(req.body.n, 10);
+    const s = ev.estudiantes[n];
+    const motivo = texto(req.body.motivo, 300);
+    const errores = [];
+    if (!s) errores.push('Elige el integrante que se separó del grupo.');
+    else if (s.separado) errores.push(`${s.nombre} ya tiene un encargo individual.`);
+    else if (ev.estudiantes.filter(t => !t.separado && t !== s).length === 0) errores.push('Debe quedar al menos un integrante con el encargo del grupo.');
+    if (!motivo) errores.push('Escribe el motivo (por ejemplo, «se separó del grupo y entregó su propio proyecto»).');
+    if (errores.length) return vistaEncargo(res.status(422), req, x, contexto(x, { params: {} }, res), { erroresSeparar: errores, separarValores: { n: req.body.n, motivo } });
+    ev.individuales[s.correo] = { motivo, desde: new Date().toISOString(), preinforme: null, encargo: E.vacioEncargo() };
+    const campos = { individuales: ev.individuales };
+    const detalles = [];
+    // Si estaba excluido de la evaluación, vuelve a incluirse: ahora se evalúa con su propia entrega
+    const est = ev.defensa.estudiantes[s.correo];
+    if (est && est.excluido) {
+      est.excluido = false;
+      campos.defensa = ev.defensa;
+      detalles.push(`${s.nombre.split(/\s+/)[0]} estaba excluido de la evaluación: volvió a quedar incluido.`);
+    }
+    await E.guardar(p.id, campos);
+    req.session.aviso = {
+      tipo: 'exito',
+      texto: `${s.nombre} ahora tiene un encargo individual. Importa aquí el pre-informe de su entrega. El encargo del grupo y la evaluación de ${ev.estudiantes.filter(t => t !== s && !t.separado).map(t => t.nombre.split(/\s+/)[0]).join(' y ')} no cambian.`,
+      detalles,
+    };
+    res.redirect(`/admin/evaluacion/${p.id}/individual/${n}/encargo`);
+  }));
+
+  app.post(`${RUTA_IND}/quitar`, soloDocente, verificarCsrf, enrutar(async (req, res) => {
+    const x = await cargar(req, res);
+    if (!x) return;
+    const ctx = contexto(x, req, res);
+    if (!ctx) return;
+    delete x.ev.individuales[ctx.s.correo];
+    await E.guardar(x.p.id, { individuales: x.ev.individuales });
+    req.session.aviso = { tipo: 'info', texto: `Se quitó el encargo individual de ${ctx.s.nombre}: su nota vuelve a usar el encargo del grupo.` };
+    res.redirect(`/admin/evaluacion/${x.p.id}/encargo`);
   }));
 
   // ------------------------------------------------------------------ defensa
@@ -250,7 +359,7 @@ module.exports = function rutasEvaluacion(app, { pool, buscarPorId, soloDocente,
     const x = await cargar(req, res);
     if (!x) return;
     const { p, ev } = x;
-    const preguntas = (ev.preinforme && ev.preinforme.preguntas) || [];
+    const preguntasDe = correo => (E.encargoDe(ev, correo).preinforme || {}).preguntas || [];
     const entrada = req.body.est || {};
     const errores = {};
     const defensa = { estudiantes: { ...ev.defensa.estudiantes } };
@@ -276,6 +385,7 @@ module.exports = function rutasEvaluacion(app, { pool, buscarPorId, soloDocente,
         else if (libre && !comentario) errores[`${n}-${i.codigo}`] = 'Si asignas un porcentaje distinto a los niveles de la pauta, explica el motivo en el comentario.';
       });
       const preg = d.preg || {};
+      const preguntas = preguntasDe(s.correo);
       E.INDICADORES_ASPECTO.forEach(c => {
         const v = preg[c] || {};
         const sel = String(v.sel || '');

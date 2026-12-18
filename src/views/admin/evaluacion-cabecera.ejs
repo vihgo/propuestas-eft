@@ -1,6 +1,11 @@
 <%
   const pestanas = [
-    { id: 'encargo', texto: 'Encargo grupal', detalle: re.noCumple ? 'Nota mínima' : re.completo ? E.formatoPct(re.porcentaje) + '%' : `${re.evaluados} de ${E.ENCARGO.length}`, listo: re.completo || re.noCumple },
+    (() => {
+      const inds = ev.estudiantes.filter(s => s.separado).map(s => E.resumenEncargo(ev.individuales[s.correo].encargo, ev.individuales[s.correo].preinforme));
+      const det = re.noCumple ? 'Nota mínima' : re.completo ? E.formatoPct(re.porcentaje) + '%' : `${re.evaluados} de ${E.ENCARGO.length}`;
+      return { id: 'encargo', texto: inds.length ? 'Encargo' : 'Encargo grupal', detalle: inds.length ? `Grupo ${det} · ${inds.length} individual` : det,
+               listo: (re.completo || re.noCumple) && inds.every(r => r.completo || r.noCumple) };
+    })(),
     { id: 'defensa', texto: 'Defensa', detalle: (() => { const n = ev.activos.filter(s => E.resumenDefensa(ev.defensa.estudiantes[s.correo]).completo).length; return `${n} de ${ev.activos.length}`; })(), listo: ev.activos.length > 0 && ev.activos.every(s => E.resumenDefensa(ev.defensa.estudiantes[s.correo]).completo) },
     { id: 'nota', texto: 'Nota y correo', detalle: '', listo: false },
   ];

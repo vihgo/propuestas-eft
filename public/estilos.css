@@ -834,3 +834,23 @@ html:not(.js) .solo-js { display: none; }
 .visor img { display: block; max-width: 100%; max-height: calc(94vh - 130px); margin: 0 auto; object-fit: contain; }
 .visor-texto { margin: 10px 0 8px; font-size: 14px; line-height: 20px; }
 .visor-botones { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+
+/* Encargo individual de un integrante que se separó del grupo */
+.selector-encargo { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 16px; }
+.selector-enc {
+  flex: 1 1 240px; display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: var(--md-shape-md);
+  border: 1px solid var(--md-outline-variant); background: var(--md-surface-container-low); color: var(--md-on-surface); text-decoration: none;
+}
+.selector-enc:hover { background: var(--md-surface-container-high); }
+.selector-enc.activo { background: var(--md-secondary-container); color: var(--md-on-secondary-container); border-color: var(--md-primary); }
+.selector-enc-titulo { font-weight: 600; font-size: 14px; line-height: 20px; }
+.selector-enc-detalle { font-size: 12px; line-height: 16px; color: var(--md-on-surface-variant); }
+.selector-enc.activo .selector-enc-detalle { color: inherit; }
+.selector-enc.individual .selector-enc-titulo::after { content: ' · separado del grupo'; font-weight: 400; font-size: 12px; color: var(--md-on-surface-variant); }
+.aviso-individual { border-left: 4px solid var(--md-primary); }
+.aviso-individual p { margin: 6px 0 0; }
+details.separar > summary { cursor: pointer; font-weight: 600; font-size: 15px; }
+details.separar[open] > summary { margin-bottom: 8px; }
+.form-separar { display: grid; gap: 12px; max-width: 640px; }
+.marca-individual { font-size: 12px; line-height: 16px; color: var(--md-on-surface-variant); margin-top: 4px; }
+.marca-individual::before { content: '↳ '; }

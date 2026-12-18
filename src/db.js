@@ -63,15 +63,27 @@ const ESQUEMA = [
      preinforme    LONGTEXT  NULL,
      encargo       LONGTEXT  NULL,
      defensa       LONGTEXT  NULL,
+     individuales  LONGTEXT  NULL,
      actualizado   DATETIME  NOT NULL,
      CONSTRAINT pk_evaluacion PRIMARY KEY (propuesta_id),
      CONSTRAINT fk_evaluacion_propuesta FOREIGN KEY (propuesta_id) REFERENCES propuesta (id) ON DELETE CASCADE
    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 ];
 
+// Columnas agregadas después de la primera versión (bases ya creadas)
+const MIGRACIONES = [
+  { tabla: 'evaluacion', columna: 'individuales', sql: 'ALTER TABLE evaluacion ADD COLUMN individuales LONGTEXT NULL AFTER defensa' },
+];
+
 async function inicializar() {
   for (const sql of ESQUEMA) {
     await pool.query(sql);
+  }
+  for (const m of MIGRACIONES) {
+    const [[fila]] = await pool.query(
+      'SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?',
+      [m.tabla, m.columna]);
+    if (!fila.n) await pool.query(m.sql);
   }
 }
 

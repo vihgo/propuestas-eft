@@ -35,7 +35,8 @@
               <% if (f.re.criterio.length) { %><div class="marca-criterio"><%= f.re.criterio.length %> por tu criterio</div><% } %></td>
             <td><% if (f.re.noCumple) { %><span class="chip-ind chip-ind-criterio">No cumple</span>
                 <% } else if (f.re.completo) { %><span class="chip-ind chip-ind-listo"><%= E.formatoPct(f.re.porcentaje) %>%</span>
-                <% } else { %><span class="tenue"><%= f.re.evaluados %> de <%= E.ENCARGO.length %></span><% } %></td>
+                <% } else { %><span class="tenue"><%= f.re.evaluados %> de <%= E.ENCARGO.length %></span><% } %>
+                <% f.individuales.forEach(i => { %><div class="marca-individual" title="Se separó del grupo: encargo con su propia entrega"><%= i.s.nombre.split(/\s+/)[0] %>: <%= i.re.noCumple ? 'no cumple' : i.re.completo ? E.formatoPct(i.re.porcentaje) + '%' : i.pre ? `${i.re.evaluados} de ${E.ENCARGO.length}` : 'sin pre-informe' %></div><% }) %></td>
             <td><span class="<%= f.defensas === f.estudiantes.length ? 'chip-ind chip-ind-listo' : 'tenue' %>"><%= f.defensas %> de <%= f.estudiantes.length %></span></td>
             <td class="celda-notas">
               <% f.estudiantes.forEach(s => { %>

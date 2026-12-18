@@ -161,7 +161,8 @@
       sec.querySelectorAll('.pregunta-opcion[data-indice]').forEach(function (op) {
         var indicador = op.closest('.bloque-aspecto').dataset.aspecto;
         var con = secs.filter(function (otro) {
-          if (otro === sec) return false;
+          // Solo cuenta quien usa el mismo pre-informe (grupo o entrega individual)
+          if (otro === sec || otro.dataset.fuente !== sec.dataset.fuente) return false;
           var b = otro.querySelector('.bloque-aspecto[data-aspecto="' + indicador + '"]');
           var r = b && b.querySelector('.preguntas input[type=radio]:checked');
           return r && r.value === op.dataset.indice;
